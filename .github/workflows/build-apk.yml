@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - repair/working-editor-gif-engine
   workflow_dispatch:
 
 permissions:
