@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - repair/working-editor-gif-engine
+      - rebuild/klck-core
   workflow_dispatch:
 
 permissions:
