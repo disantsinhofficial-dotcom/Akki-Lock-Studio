@@ -143,7 +143,6 @@ class AkkiWallpaperService : WallpaperService() {
             canvas.rotate(rotation + animation.rotation, animatedBounds.centerX(), animatedBounds.centerY())
             canvas.scale(animation.scale, animation.scale, animatedBounds.centerX(), animatedBounds.centerY())
             paint.alpha = (alpha * animation.alpha).toInt().coerceIn(0, 255)
-            paint.alpha = alpha
             paint.color = color
             paint.style = Paint.Style.FILL
 
