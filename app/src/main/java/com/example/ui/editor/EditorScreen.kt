@@ -63,9 +63,9 @@ fun EditorScreen(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { zoom = (zoom - 0.1f).coerceAtLeast(0.5f) }) { Icon(Icons.Default.ZoomOut, "Zoom out") }
-                    Text((zoom * 100).roundToInt().toString() + "%", color = NeonCyan, fontSize = 10.sp)
+                    Text((zoom * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
                     IconButton(onClick = { zoom = (zoom + 0.1f).coerceAtMost(1.5f) }) { Icon(Icons.Default.ZoomIn, "Zoom in") }
-                    IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = NeonCyan) }
+                    IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = Color(0xFFE6E6E6)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF424242))
             )
@@ -78,7 +78,7 @@ fun EditorScreen(
                         onClick = { activeTab = tab },
                         icon = { Icon(tab.icon, tab.label) },
                         label = { Text(tab.label, fontSize = 9.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = NeonCyan, selectedTextColor = NeonCyan, indicatorColor = NeonCyan.copy(alpha = 0.12f))
+                        colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xFFE6E6E6), selectedTextColor = Color(0xFFE6E6E6), indicatorColor = Color(0xFFE6E6E6).copy(alpha = 0.12f))
                     )
                 }
             }
@@ -91,7 +91,7 @@ fun EditorScreen(
             ) {
                 val frameWidth = minOf(maxWidth - 24.dp, (maxHeight - 16.dp) / 2f).coerceAtLeast(120.dp)
                 val scale = (frameWidth / 320.dp) * zoom
-                Box(Modifier.width(frameWidth).height(frameWidth * 2f).clip(RoundedCornerShape(2.dp)).background(background).border(1.dp, NeonCyan.copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
+                Box(Modifier.width(frameWidth).height(frameWidth * 2f).clip(RoundedCornerShape(2.dp)).background(background).border(1.dp, Color(0xFFE6E6E6).copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
                     Box(Modifier.width(320.dp).height(640.dp).graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f))) {
                         layers.forEach { layer ->
                             if (!layer.isHidden) {
@@ -101,7 +101,7 @@ fun EditorScreen(
                                         .size(layer.width.dp, layer.height.dp)
                                         .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale, alpha = layer.alpha.coerceIn(0f, 1f))
                                         .background(if (layer.type == LayerType.SHAPE_RECT || layer.type == LayerType.SHAPE_CIRCLE) layerColor(layer.colorHex) else Color.Transparent, RoundedCornerShape(if (layer.type == LayerType.SHAPE_CIRCLE) 100.dp else 6.dp))
-                                        .then(if (isSelected) Modifier.border(1.5.dp, NeonCyan, RoundedCornerShape(6.dp)) else Modifier)
+                                        .then(if (isSelected) Modifier.border(1.5.dp, Color(0xFFE6E6E6), RoundedCornerShape(6.dp)) else Modifier)
                                         .clickable { selectedId = layer.id }
                                         .pointerInput(layer.id, layer.x, layer.y, layer.isLocked) {
                                             detectDragGestures { change, drag ->
@@ -119,7 +119,7 @@ fun EditorScreen(
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                         }
                                         LayerType.WEATHER -> Text("Weather widget", color = Color.White, fontSize = 13.sp)
-                                        LayerType.BATTERY -> Text("Battery widget", color = NeonCyan, fontSize = 13.sp)
+                                        LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
                                         LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
                                         else -> if (layer.type != LayerType.SHAPE_RECT && layer.type != LayerType.SHAPE_CIRCLE) Text(layer.name, color = Color.White, fontSize = 12.sp)
                                     }
@@ -135,9 +135,9 @@ fun EditorScreen(
                     when (activeTab) {
                         EditorTab.ITEMS -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("ITEMS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Text("ITEMS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 Text(layers.size.toString() + " objects", color = Color.Gray, fontSize = 10.sp)
-                                IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = NeonCyan) }
+                                IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = Color(0xFFE6E6E6)) }
                                 IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.List, "Layers", tint = Color.White) }
                             }
                             if (showLayers) {
@@ -160,12 +160,12 @@ fun EditorScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Scale", color = Color.Gray, fontSize = 10.sp)
                                     Slider(value = selected.scale.coerceIn(0.25f, 3f), onValueChange = { onUpdateLayer(selected.copy(scale = it)) }, valueRange = 0.25f..3f, modifier = Modifier.weight(1f))
-                                    Text((selected.scale * 100).roundToInt().toString() + "%", color = NeonCyan, fontSize = 10.sp)
+                                    Text((selected.scale * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
                                 }
                             }
                         }
                         EditorTab.BACKGROUND -> {
-                            Text("BACKGROUND", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("BACKGROUND", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
                                 listOf(Color(0xFF10131D), Color(0xFF424242), Color(0xFF505050), Color(0xFF202020), Color.Black).forEach { swatch ->
                                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(swatch).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).clickable { background = swatch })
@@ -174,17 +174,17 @@ fun EditorScreen(
                             Text("Preview background color selector. Image/video asset backgrounds need the asset picker integration.", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                         }
                         EditorTab.TOUCH -> {
-                            Text("TOUCH ACTIONS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("TOUCH ACTIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(if (selected == null) "Select an item to configure its touch action." else "Selected: " + selected.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                             Text("Action binding is not connected yet.", color = Color.Gray, fontSize = 10.sp)
                         }
                         EditorTab.GLOBALS -> {
-                            Text("GLOBALS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("GLOBALS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text("Project variables and reusable values", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                             Text("Formula and variable bindings are a future engine task.", color = Color.Gray, fontSize = 10.sp)
                         }
                         EditorTab.ANIMATIONS -> {
-                            Text("ANIMATIONS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("ANIMATIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(if (selected == null) "Select an item to assign an animation." else "Selected: " + selected.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 5.dp)) {
                                 listOf("None", "Pulse", "Rotate", "Float", "Fade", "Glow").forEach { label ->
@@ -305,4 +305,4 @@ fun EditorScreen(
     }
 }
 
-private fun layerColor(hex: String): Color = try { Color(android.graphics.Color.parseColor(hex)) } catch (_: Exception) { NeonCyan }
+private fun layerColor(hex: String): Color = try { Color(android.graphics.Color.parseColor(hex)) } catch (_: Exception) { Color(0xFFE6E6E6) }
