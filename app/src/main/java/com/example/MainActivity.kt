@@ -125,6 +125,9 @@ class MainActivity : ComponentActivity() {
                             onDeleteLayer = { id ->
                                 saveCurrentProjectLayers(currentLayers.filter { it.id != id })
                             },
+                            onReplaceLayers = { imported ->
+                                saveCurrentProjectLayers(imported)
+                            },
                             onBack = { currentScreen = "dashboard" }
                         )
                         "motion" -> MotionStudioScreen(onBack = { currentScreen = "dashboard" })
