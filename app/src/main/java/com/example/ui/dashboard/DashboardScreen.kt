@@ -113,7 +113,6 @@ fun DashboardScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color(0xFF555555))
-                        )
                         .padding(20.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
