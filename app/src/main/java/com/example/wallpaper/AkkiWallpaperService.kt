@@ -2,112 +2,203 @@ package com.example.wallpaper
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Movie
 import android.graphics.Paint
+import android.graphics.RectF
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import org.json.JSONArray
+import java.io.File
+import java.util.Locale
 
+/**
+ * Renders the currently saved Akki Lock Studio project as a live wallpaper.
+ * GIFs are decoded with Movie and advanced from elapsed real time, so the
+ * animation does not depend on a fixed per-frame delay.
+ */
 class AkkiWallpaperService : WallpaperService() {
-    override fun onCreateEngine(): Engine {
-        return AkkiWallpaperEngine()
-    }
+    override fun onCreateEngine(): Engine = ProjectWallpaperEngine()
 
-    inner class AkkiWallpaperEngine : Engine() {
+    inner class ProjectWallpaperEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
         private var visible = false
-        private var touchX = 0f
-        private var touchY = 0f
-        private val paint = Paint().apply {
-            color = Color.CYAN
-            textSize = 64f
-            isAntiAlias = true
-        }
-
-        private val drawRunnable = object : Runnable {
+        private var surfaceReady = false
+        private var startedAt = 0L
+        private var gifMovie: Movie? = null
+        private var gifSource = ""
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val frame = object : Runnable {
             override fun run() {
-                drawFrame()
-                if (visible) {
-                    handler.postDelayed(this, 1000L / 30L) // 30 FPS for battery efficiency
+                if (!visible || !surfaceReady) return
+                drawProjectFrame()
+                if (gifMovie != null || hasAnimatedLayers()) {
+                    handler.postDelayed(this, FRAME_INTERVAL_MS)
                 }
             }
         }
 
         override fun onVisibilityChanged(isVisible: Boolean) {
             visible = isVisible
-            if (isVisible) {
-                handler.post(drawRunnable)
-            } else {
-                handler.removeCallbacks(drawRunnable)
+            handler.removeCallbacks(frame)
+            if (visible) {
+                startedAt = android.os.SystemClock.uptimeMillis()
+                handler.post(frame)
+            }
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+            surfaceReady = true
+            if (visible) {
+                handler.removeCallbacks(frame)
+                handler.post(frame)
             }
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            surfaceReady = false
+            handler.removeCallbacks(frame)
+            gifMovie = null
             super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onDestroy() {
             visible = false
-            handler.removeCallbacks(drawRunnable)
+            surfaceReady = false
+            handler.removeCallbacks(frame)
+            gifMovie = null
+            super.onDestroy()
         }
 
-        override fun onTouchEvent(event: android.view.MotionEvent) {
-            if (event.action == android.view.MotionEvent.ACTION_DOWN || event.action == android.view.MotionEvent.ACTION_MOVE) {
-                touchX = event.x
-                touchY = event.y
+        private fun projectLayers(): JSONArray {
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val json = prefs.getString(KEY_LAYERS, "[]") ?: "[]"
+            return try { JSONArray(json) } catch (_: Exception) { JSONArray() }
+        }
+
+        private fun hasAnimatedLayers(): Boolean {
+            val layers = projectLayers()
+            for (i in 0 until layers.length()) {
+                val layer = layers.optJSONObject(i) ?: continue
+                if (!layer.optBoolean("isHidden", false) &&
+                    (layer.optString("type") == "GIF" ||
+                     layer.optString("animationType", "NONE") != "NONE")) return true
             }
+            return false
         }
 
-        private fun drawFrame() {
+        private fun drawProjectFrame() {
             val holder = surfaceHolder
             var canvas: Canvas? = null
             try {
                 canvas = holder.lockCanvas()
                 if (canvas != null) {
-                    // Draw neon background gradient / grid
-                    canvas.drawColor(Color.parseColor("#0A0B10"))
-                    
-                    // Draw neon grid lines or center element
-                    val bgPaint = Paint().apply {
-                        color = Color.parseColor("#1E2030")
-                        strokeWidth = 2f
-                    }
-                    val w = canvas.width.toFloat()
-                    val h = canvas.height.toFloat()
-                    for (i in 0..w.toInt() step 100) {
-                        canvas.drawLine(i.toFloat(), 0f, i.toFloat(), h, bgPaint)
-                    }
-                    for (j in 0..h.toInt() step 100) {
-                        canvas.drawLine(0f, j.toFloat(), w, j.toFloat(), bgPaint)
-                    }
-
-                    // Render Akki Studio live wallpaper title & clock
-                    paint.color = Color.parseColor("#00F0FF")
-                    canvas.drawText("AKKI LOCK STUDIO", 80f, 200f, paint)
-
-                    paint.color = Color.parseColor("#BD00FF")
-                    paint.textSize = 120f
-                    val timeStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-                    canvas.drawText(timeStr, 80f, 350f, paint)
-
-                    paint.textSize = 48f
-                    paint.color = Color.WHITE
-                    canvas.drawText("Live Wallpaper Active • Tap to interact", 80f, 450f, paint)
-
-                    if (touchX > 0f) {
-                        val touchPaint = Paint().apply {
-                            color = Color.parseColor("#00F0FF")
-                            style = Paint.Style.STROKE
-                            strokeWidth = 8f
-                        }
-                        canvas.drawCircle(touchX, touchY, 60f, touchPaint)
+                    val width = canvas.width.toFloat()
+                    val height = canvas.height.toFloat()
+                    canvas.drawColor(Color.BLACK)
+                    val layers = projectLayers()
+                    for (i in 0 until layers.length()) {
+                        val layer = layers.optJSONObject(i) ?: continue
+                        if (layer.optBoolean("isHidden", false)) continue
+                        drawLayer(canvas, layer, width, height)
                     }
                 }
+            } catch (_: Exception) {
+                // Surface can be recreated by the system while the device sleeps.
             } finally {
                 if (canvas != null) {
-                    try {
-                        holder.unlockCanvasAndPost(canvas)
-                    } catch (e: Exception) {
-                    }
+                    try { holder.unlockCanvasAndPost(canvas) } catch (_: Exception) { }
                 }
             }
         }
+
+        private fun drawLayer(canvas: Canvas, layer: org.json.JSONObject, screenW: Float, screenH: Float) {
+            val x = layer.optDouble("x", 100.0).toFloat()
+            val y = layer.optDouble("y", 100.0).toFloat()
+            val w = layer.optDouble("width", 200.0).toFloat().coerceAtLeast(1f)
+            val h = layer.optDouble("height", 100.0).toFloat().coerceAtLeast(1f)
+            val scale = layer.optDouble("scale", 1.0).toFloat().coerceAtLeast(0.05f)
+            val alpha = (layer.optDouble("alpha", 1.0).toFloat().coerceIn(0f, 1f) * 255).toInt()
+            val rotation = layer.optDouble("rotation", 0.0).toFloat()
+            val type = layer.optString("type", "TEXT")
+            val color = parseColor(layer.optString("colorHex", "#FFFFFFFF"))
+            val bounds = RectF(x, y, x + w * scale, y + h * scale)
+            val save = canvas.save()
+            canvas.rotate(rotation, bounds.centerX(), bounds.centerY())
+            paint.alpha = alpha
+            paint.color = color
+            paint.style = Paint.Style.FILL
+
+            when (type) {
+                "GIF" -> drawGif(canvas, layer.optString("assetPath", ""), bounds)
+                "SHAPE_RECT" -> canvas.drawRect(bounds, paint)
+                "SHAPE_CIRCLE" -> canvas.drawOval(bounds, paint)
+                "CLOCK" -> {
+                    paint.textSize = layer.optDouble("fontSize", 72.0).toFloat()
+                    paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                    val now = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+                    canvas.drawText(now, bounds.left, bounds.top + paint.textSize, paint)
+                }
+                "IMAGE" -> {
+                    // Static images are resolved from the same persisted URI used by GIF layers.
+                    drawGif(canvas, layer.optString("assetPath", ""), bounds)
+                }
+                else -> {
+                    paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
+                    paint.typeface = android.graphics.Typeface.create(
+                        layer.optString("fontName", "sans-serif"),
+                        android.graphics.Typeface.NORMAL
+                    )
+                    val text = layer.optString("textContent", layer.optString("name", ""))
+                    canvas.drawText(text, bounds.left, bounds.top + paint.textSize, paint)
+                }
+            }
+            canvas.restoreToCount(save)
+        }
+
+        private fun drawGif(canvas: Canvas, source: String, bounds: RectF) {
+            if (source.isBlank()) return
+            if (source != gifSource) {
+                gifMovie = null
+                gifSource = source
+                try {
+                    val uri = Uri.parse(source)
+                    val stream = if (uri.scheme == "content" || uri.scheme == "file") {
+                        contentResolver.openInputStream(uri)
+                    } else {
+                        File(source).takeIf { it.exists() }?.inputStream()
+                    }
+                    stream?.use { gifMovie = Movie.decodeStream(it) }
+                    startedAt = android.os.SystemClock.uptimeMillis()
+                } catch (_: Exception) {
+                    gifMovie = null
+                }
+            }
+            val movie = gifMovie ?: return
+            val duration = movie.duration().takeIf { it > 0 } ?: 1000
+            val elapsed = (android.os.SystemClock.uptimeMillis() - startedAt).toInt()
+            movie.setTime(elapsed % duration)
+            val save = canvas.save()
+            canvas.clipRect(bounds)
+            canvas.translate(bounds.left, bounds.top)
+            canvas.scale(bounds.width() / movie.width().coerceAtLeast(1), bounds.height() / movie.height().coerceAtLeast(1))
+            movie.draw(canvas, 0f, 0f, paint)
+            canvas.restoreToCount(save)
+        }
+
+        private fun parseColor(value: String): Int = try {
+            Color.parseColor(value)
+        } catch (_: Exception) {
+            Color.WHITE
+        }
+    }
+
+    companion object {
+        const val PREFS = "akki_wallpaper_project"
+        const val KEY_LAYERS = "active_layers_json"
+        private const val FRAME_INTERVAL_MS = 33L
     }
 }
