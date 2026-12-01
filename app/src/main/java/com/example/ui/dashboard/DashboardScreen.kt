@@ -13,14 +13,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ProjectEntity
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonPurple
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,24 +40,24 @@ fun DashboardScreen(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.FlashOn, contentDescription = null, tint = NeonCyan)
+                        Icon(Icons.Default.FlashOn, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("AKKI LOCK STUDIO", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     }
                 },
                 actions = {
                     IconButton(onClick = onOpenAiAssistant) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant", tint = NeonPurple)
+                        Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant", tint = Color.White)
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF424242))
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBar(containerColor = Color(0xFF424242)) {
                 NavigationBarItem(
                     selected = true,
                     onClick = { },
@@ -90,8 +87,8 @@ fun DashboardScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
-                containerColor = NeonCyan,
-                contentColor = Color.Black
+                containerColor = Color(0xFF777777),
+                contentColor = Color.White
             ) {
                 Icon(Icons.Default.Add, contentDescription = "New Project")
             }
@@ -101,7 +98,7 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .background(Color(0xFF303030))
                 .padding(16.dp)
         ) {
             // Quick Banner
@@ -110,27 +107,24 @@ fun DashboardScreen(
                     .fillMaxWidth()
                     .height(140.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF555555))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(NeonPurple.copy(alpha = 0.3f), NeonCyan.copy(alpha = 0.3f))
-                            )
+                        .background(Color(0xFF555555))
                         )
                         .padding(20.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Column {
-                        Text("Create. Animate. Customize.", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Create. Animate. Customize.", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("Next-Gen Lock Screen & Live Wallpaper Studio", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = { showCreateDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = Color.Black)
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF777777), contentColor = Color.White)
                         ) {
                             Text("Start New Project", fontWeight = FontWeight.Bold)
                         }
@@ -158,7 +152,7 @@ fun DashboardScreen(
                                 .fillMaxWidth()
                                 .clickable { onOpenProject(project.id) },
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF424242))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -170,7 +164,7 @@ fun DashboardScreen(
                                 Column {
                                     Text(project.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Type: ${project.type}", color = NeonCyan, fontSize = 12.sp)
+                                    Text("Type: ${project.type}", color = Color.White, fontSize = 12.sp)
                                 }
                                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
                             }
@@ -193,7 +187,7 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Type", color = NeonCyan)
+                        Text("Type", color = Color.White)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = projectType == "LOCKSCREEN",
@@ -217,9 +211,9 @@ fun DashboardScreen(
                                 showCreateDialog = false
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF777777))
                     ) {
-                        Text("Create", color = Color.Black)
+                        Text("Create", color = Color.White)
                     }
                 },
                 dismissButton = {
