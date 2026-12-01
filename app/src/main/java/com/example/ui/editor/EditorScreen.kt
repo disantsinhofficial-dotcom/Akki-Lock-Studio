@@ -156,7 +156,7 @@ fun EditorScreen(
                             }
                             if (selected != null) {
                                 HorizontalDivider(color = Color.DarkGray)
-                                Text("SELECTED · " + selected.name, color = NeonPurple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("SELECTED · " + selected.name, color = Color(0xFF9A9A9A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Scale", color = Color.Gray, fontSize = 10.sp)
                                     Slider(value = selected.scale.coerceIn(0.25f, 3f), onValueChange = { onUpdateLayer(selected.copy(scale = it)) }, valueRange = 0.25f..3f, modifier = Modifier.weight(1f))
