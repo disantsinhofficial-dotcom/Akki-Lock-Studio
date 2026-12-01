@@ -20,6 +20,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
 import java.io.File
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.example.data.TouchAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +55,7 @@ fun EditorScreen(
     onAddLayer: (LayerModel) -> Unit,
     onUpdateLayer: (LayerModel) -> Unit,
     onDeleteLayer: (String) -> Unit,
+    onReplaceLayers: (List<LayerModel>) -> Unit,
     onBack: () -> Unit
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -73,7 +77,23 @@ fun EditorScreen(
             onAddLayer(LayerModel(id = System.nanoTime().toString(), name = if (isGif) "Animated Image" else "Image", type = if (isGif) LayerType.GIF else LayerType.IMAGE, x = 60f, y = 100f, width = 200f, height = 180f, assetPath = target.absolutePath))
         }
     }
+
     val selected = layers.firstOrNull { it.id == selectedId }
+    val layerListType = remember { Types.newParameterizedType(List::class.java, LayerModel::class.java) }
+    val layerJsonAdapter = remember { Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter<List<LayerModel>>(layerListType) }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(layerJsonAdapter.toJson(layers)) }
+        }
+    }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: "[]"
+            val imported = layerJsonAdapter.fromJson(json) ?: emptyList()
+            onReplaceLayers(imported)
+            selectedId = imported.firstOrNull()?.id
+        }
+    }
 
     Scaffold(
         containerColor = Color(0xFF303030),
@@ -85,6 +105,8 @@ fun EditorScreen(
                     IconButton(onClick = { zoom = (zoom - 0.1f).coerceAtLeast(0.5f) }) { Icon(Icons.Default.ZoomOut, "Zoom out") }
                     Text((zoom * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
                     IconButton(onClick = { zoom = (zoom + 0.1f).coerceAtMost(1.5f) }) { Icon(Icons.Default.ZoomIn, "Zoom in") }
+                    IconButton(onClick = { importPicker.launch(arrayOf("application/json")) }) { Icon(Icons.Default.FileOpen, "Import project", tint = Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { exportPicker.launch(projectName + ".json") }) { Icon(Icons.Default.FileDownload, "Export project", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { assetPicker.launch(arrayOf("image/*")) }) { Icon(Icons.Default.Image, "Import image/GIF", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { if (selected != null) showProperties = true }) { Icon(Icons.Default.Tune, "Object properties", tint = Color(0xFFE6E6E6)) }
