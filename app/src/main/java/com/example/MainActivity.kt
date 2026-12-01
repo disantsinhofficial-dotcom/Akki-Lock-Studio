@@ -44,22 +44,6 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-                        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
-                    ) { permissions ->
-                        // Permissions handled
-                    }
-
-                    LaunchedEffect(Unit) {
-                        val permissionsToRequest = mutableListOf(
-                            android.Manifest.permission.ACCESS_FINE_LOCATION
-                        )
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                            permissionsToRequest.add(android.Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        permissionLauncher.launch(permissionsToRequest.toTypedArray())
-                    }
                     var currentScreen by remember { mutableStateOf("dashboard") }
                     var selectedProjectId by remember { mutableStateOf<Long?>(null) }
                     var projects by remember { mutableStateOf<List<ProjectEntity>>(emptyList()) }
