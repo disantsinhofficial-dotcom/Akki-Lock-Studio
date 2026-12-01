@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import com.example.data.AnimationType
 import org.json.JSONArray
 import java.io.File
 import java.util.Locale
@@ -126,25 +127,38 @@ class AkkiWallpaperService : WallpaperService() {
             val type = layer.optString("type", "TEXT")
             val color = parseColor(layer.optString("colorHex", "#FFFFFFFF"))
             val bounds = RectF(x, y, x + w * scale, y + h * scale)
+            val animationName = layer.optString("animationType", "NONE")
+            val animationType = runCatching { AnimationType.valueOf(animationName) }.getOrDefault(AnimationType.NONE)
+            val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(250L)
+            val animation = LayerAnimationEngine.evaluate(
+                animationType,
+                android.os.SystemClock.uptimeMillis() - startedAt,
+                duration,
+                layer.optBoolean("animationLoop", true)
+            )
+            val animatedBounds = RectF(bounds).apply {
+                offset(0f, animation.offsetY)
+            }
             val save = canvas.save()
-            canvas.rotate(rotation, bounds.centerX(), bounds.centerY())
+            canvas.rotate(rotation + animation.rotation, animatedBounds.centerX(), animatedBounds.centerY())
+            canvas.scale(animation.scale, animation.scale, animatedBounds.centerX(), animatedBounds.centerY())
+            paint.alpha = (alpha * animation.alpha).toInt().coerceIn(0, 255)
             paint.alpha = alpha
             paint.color = color
             paint.style = Paint.Style.FILL
 
             when (type) {
-                "GIF" -> drawGif(canvas, layer.optString("assetPath", ""), bounds)
-                "SHAPE_RECT" -> canvas.drawRect(bounds, paint)
-                "SHAPE_CIRCLE" -> canvas.drawOval(bounds, paint)
+                "GIF" -> drawGif(canvas, layer.optString("assetPath", ""), animatedBounds)
+                "SHAPE_RECT" -> canvas.drawRect(animatedBounds, paint)
+                "SHAPE_CIRCLE" -> canvas.drawOval(animatedBounds, paint)
                 "CLOCK" -> {
                     paint.textSize = layer.optDouble("fontSize", 72.0).toFloat()
                     paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                     val now = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-                    canvas.drawText(now, bounds.left, bounds.top + paint.textSize, paint)
+                    canvas.drawText(now, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
                 }
                 "IMAGE" -> {
-                    // Static images are resolved from the same persisted URI used by GIF layers.
-                    drawGif(canvas, layer.optString("assetPath", ""), bounds)
+                    drawGif(canvas, layer.optString("assetPath", ""), animatedBounds)
                 }
                 else -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
@@ -153,7 +167,7 @@ class AkkiWallpaperService : WallpaperService() {
                         android.graphics.Typeface.NORMAL
                     )
                     val text = layer.optString("textContent", layer.optString("name", ""))
-                    canvas.drawText(text, bounds.left, bounds.top + paint.textSize, paint)
+                    canvas.drawText(text, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
                 }
             }
             canvas.restoreToCount(save)
