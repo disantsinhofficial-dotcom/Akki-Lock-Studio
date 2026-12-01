@@ -68,6 +68,10 @@ class MainActivity : ComponentActivity() {
                                 } catch (e: Exception) {
                                     emptyList()
                                 }
+                                getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
+                                    .edit()
+                                    .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, proj.jsonLayers)
+                                    .apply()
                             }
                         }
                     }
@@ -77,6 +81,10 @@ class MainActivity : ComponentActivity() {
                         val proj = currentProject
                         if (proj != null) {
                             val json = layerAdapter.toJson(newLayers)
+                            getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
+                                .edit()
+                                .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, json)
+                                .apply()
                             lifecycleScope.launch {
                                 dao.updateProject(proj.copy(jsonLayers = json, updatedAt = System.currentTimeMillis()))
                             }
