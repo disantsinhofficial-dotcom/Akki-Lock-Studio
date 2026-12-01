@@ -14,6 +14,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.net.Uri
+import java.io.File
+import com.example.data.TouchAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +60,19 @@ fun EditorScreen(
     var showLayers by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var background by remember { mutableStateOf(Color(0xFF303030)) }
+    var showProperties by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val assetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val mime = context.contentResolver.getType(uri) ?: "image/*"
+            val extension = if (mime == "image/gif") "gif" else if (mime == "image/png") "png" else "img"
+            val dir = File(context.filesDir, "project_assets").apply { mkdirs() }
+            val target = File(dir, "asset_" + System.currentTimeMillis() + "." + extension)
+            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            val isGif = mime == "image/gif"
+            onAddLayer(LayerModel(id = System.nanoTime().toString(), name = if (isGif) "Animated Image" else "Image", type = if (isGif) LayerType.GIF else LayerType.IMAGE, x = 60f, y = 100f, width = 200f, height = 180f, assetPath = target.absolutePath))
+        }
+    }
     val selected = layers.firstOrNull { it.id == selectedId }
 
     Scaffold(
@@ -66,6 +86,8 @@ fun EditorScreen(
                     Text((zoom * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
                     IconButton(onClick = { zoom = (zoom + 0.1f).coerceAtMost(1.5f) }) { Icon(Icons.Default.ZoomIn, "Zoom in") }
                     IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { assetPicker.launch(arrayOf("image/*")) }) { Icon(Icons.Default.Image, "Import image/GIF", tint = Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { if (selected != null) showProperties = true }) { Icon(Icons.Default.Tune, "Object properties", tint = Color(0xFFE6E6E6)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF424242))
             )
@@ -102,7 +124,15 @@ fun EditorScreen(
                                         .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale, alpha = layer.alpha.coerceIn(0f, 1f))
                                         .background(if (layer.type == LayerType.SHAPE_RECT || layer.type == LayerType.SHAPE_CIRCLE) layerColor(layer.colorHex) else Color.Transparent, RoundedCornerShape(if (layer.type == LayerType.SHAPE_CIRCLE) 100.dp else 6.dp))
                                         .then(if (isSelected) Modifier.border(1.5.dp, Color(0xFFE6E6E6), RoundedCornerShape(6.dp)) else Modifier)
-                                        .clickable { selectedId = layer.id }
+                                         .clickable {
+                                            selectedId = layer.id
+                                            when (layer.touchAction) {
+                                                TouchAction.OPEN_URL -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(layer.touchValue))) }
+                                                TouchAction.OPEN_APP -> runCatching { context.packageManager.getLaunchIntentForPackage(layer.touchValue)?.let { context.startActivity(it) } }
+                                                TouchAction.TOGGLE_VISIBILITY -> onUpdateLayer(layer.copy(isHidden = !layer.isHidden))
+                                                else -> Unit
+                                            }
+                                        }
                                         .pointerInput(layer.id, layer.x, layer.y, layer.isLocked) {
                                             detectDragGestures { change, drag ->
                                                 change.consume()
@@ -176,7 +206,20 @@ fun EditorScreen(
                         EditorTab.TOUCH -> {
                             Text("TOUCH ACTIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(if (selected == null) "Select an item to configure its touch action." else "Selected: " + selected.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                            Text("Action binding is not connected yet.", color = Color.Gray, fontSize = 10.sp)
+                            selected?.let { layer ->
+                                var menuExpanded by remember(layer.id) { mutableStateOf(false) }
+                                ExposedDropdownMenuBox(expanded = menuExpanded, onExpandedChange = { menuExpanded = !menuExpanded }) {
+                                    OutlinedTextField(value = layer.touchAction.name.replace('_', ' '), onValueChange = {}, readOnly = true, label = { Text("On tap action") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                                    ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                        TouchAction.values().forEach { action ->
+                                            DropdownMenuItem(text = { Text(action.name.replace('_', ' ')) }, onClick = { onUpdateLayer(layer.copy(touchAction = action)); menuExpanded = false })
+                                        }
+                                    }
+                                }
+                                if (layer.touchAction == TouchAction.OPEN_URL || layer.touchAction == TouchAction.OPEN_APP) {
+                                    OutlinedTextField(value = layer.touchValue, onValueChange = { onUpdateLayer(layer.copy(touchValue = it)) }, label = { Text("URL / package name") }, modifier = Modifier.fillMaxWidth())
+                                }
+                            }
                         }
                         EditorTab.GLOBALS -> {
                             Text("GLOBALS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -203,12 +246,37 @@ fun EditorScreen(
                                     }, label = { Text(label, fontSize = 9.sp) })
                                 }
                             }
-                            Text("Preset selection is saved to the layer; a real keyframe playback engine is still to be built.", color = Color.Gray, fontSize = 10.sp)
+                            selected?.let { layer ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Duration", color = Color.Gray, fontSize = 10.sp)
+                                    Slider(value = layer.animationDuration.coerceIn(250L, 10000L).toFloat(), onValueChange = { onUpdateLayer(layer.copy(animationDuration = it.toLong())) }, valueRange = 250f..10000f, modifier = Modifier.weight(1f))
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = layer.animationLoop, onCheckedChange = { onUpdateLayer(layer.copy(animationLoop = it)) })
+                                    Text("Loop", color = Color.White, fontSize = 11.sp)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showProperties && selected != null) {
+        AlertDialog(onDismissRequest = { showProperties = false }, title = { Text("Object Properties") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                OutlinedTextField(value = selected.name, onValueChange = { onUpdateLayer(selected.copy(name = it)) }, label = { Text("Name") })
+                OutlinedTextField(value = selected.textContent, onValueChange = { onUpdateLayer(selected.copy(textContent = it)) }, label = { Text("Text") })
+                OutlinedTextField(value = selected.x.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(x = v)) } }, label = { Text("X") })
+                OutlinedTextField(value = selected.y.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(y = v)) } }, label = { Text("Y") })
+                OutlinedTextField(value = selected.width.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(width = v.coerceAtLeast(1f))) } }, label = { Text("Width") })
+                OutlinedTextField(value = selected.height.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(height = v.coerceAtLeast(1f))) } }, label = { Text("Height") })
+                OutlinedTextField(value = selected.rotation.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(rotation = v)) } }, label = { Text("Rotation") })
+                OutlinedTextField(value = selected.alpha.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(alpha = v.coerceIn(0f, 1f))) } }, label = { Text("Opacity (0-1)") })
+                OutlinedTextField(value = selected.colorHex, onValueChange = { onUpdateLayer(selected.copy(colorHex = it)) }, label = { Text("Color (#AARRGGBB)") })
+            }
+        }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
     }
 
     if (showAddDialog) {
