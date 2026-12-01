@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -25,8 +27,6 @@ import androidx.compose.ui.unit.sp
 import com.example.data.AnimationType
 import com.example.data.LayerModel
 import com.example.data.LayerType
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonPurple
 import kotlin.math.roundToInt
 
 private enum class EditorTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
@@ -52,14 +52,14 @@ fun EditorScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
-    var background by remember { mutableStateOf(Color(0xFF10131D)) }
+    var background by remember { mutableStateOf(Color(0xFF303030)) }
     val selected = layers.firstOrNull { it.id == selectedId }
 
     Scaffold(
-        containerColor = Color(0xFF090B12),
+        containerColor = Color(0xFF303030),
         topBar = {
             TopAppBar(
-                title = { Column { Text(projectName, fontSize = 16.sp, fontWeight = FontWeight.Bold); Text("LOCK SCREEN EDITOR", fontSize = 9.sp, color = NeonCyan, letterSpacing = 1.4.sp) } },
+                title = { Column { Text(projectName, fontSize = 16.sp, fontWeight = FontWeight.Bold); Text("LOCK SCREEN EDITOR", fontSize = 9.sp, color = Color(0xFFE6E6E6), letterSpacing = 1.4.sp) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { zoom = (zoom - 0.1f).coerceAtLeast(0.5f) }) { Icon(Icons.Default.ZoomOut, "Zoom out") }
@@ -67,7 +67,7 @@ fun EditorScreen(
                     IconButton(onClick = { zoom = (zoom + 0.1f).coerceAtMost(1.5f) }) { Icon(Icons.Default.ZoomIn, "Zoom in") }
                     IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = NeonCyan) }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111522))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF424242))
             )
         },
         bottomBar = {
@@ -86,12 +86,12 @@ fun EditorScreen(
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).background(Color(0xFF090B12))) {
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().background(Color(0xFF080A10)),
+                Modifier.weight(1f).fillMaxWidth().background(Color(0xFF303030)),
                 contentAlignment = Alignment.Center
             ) {
                 val frameWidth = minOf(maxWidth - 24.dp, (maxHeight - 16.dp) / 2f).coerceAtLeast(120.dp)
                 val scale = (frameWidth / 320.dp) * zoom
-                Box(Modifier.width(frameWidth).height(frameWidth * 2f).clip(RoundedCornerShape(22.dp)).background(background).border(1.dp, NeonCyan.copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
+                Box(Modifier.width(frameWidth).height(frameWidth * 2f).clip(RoundedCornerShape(2.dp)).background(background).border(1.dp, NeonCyan.copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
                     Box(Modifier.width(320.dp).height(640.dp).graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f))) {
                         layers.forEach { layer ->
                             if (!layer.isHidden) {
@@ -143,13 +143,13 @@ fun EditorScreen(
                             if (showLayers) {
                                 LazyColumn(Modifier.heightIn(max = 135.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     items(layers, key = { it.id }) { layer ->
-                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(if (layer.id == selectedId) NeonPurple.copy(alpha = 0.2f) else Color(0xFF1A2030)).clickable { selectedId = layer.id }.padding(horizontal = 5.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(if (layer.id == selectedId) Color(0xFF9A9A9A).copy(alpha = 0.2f) else Color(0xFF555555)).clickable { selectedId = layer.id }.padding(horizontal = 5.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.DragIndicator, null, tint = Color.Gray, modifier = Modifier.size(17.dp))
                                             Text(layer.name, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                             IconButton(onClick = { onUpdateLayer(layer.copy(isHidden = !layer.isHidden)) }, modifier = Modifier.size(27.dp)) { Icon(if (layer.isHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Visibility", modifier = Modifier.size(15.dp)) }
                                             IconButton(onClick = { onUpdateLayer(layer.copy(isLocked = !layer.isLocked)) }, modifier = Modifier.size(27.dp)) { Icon(if (layer.isLocked) Icons.Default.Lock else Icons.Default.LockOpen, "Lock", modifier = Modifier.size(15.dp)) }
                                             IconButton(onClick = { onAddLayer(layer.copy(id = System.nanoTime().toString(), name = layer.name + " copy", x = layer.x + 18f, y = layer.y + 18f)) }, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(15.dp)) }
-                                            IconButton(onClick = { onDeleteLayer(layer.id); if (selectedId == layer.id) selectedId = null }, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.DeleteOutline, "Delete", tint = Color(0xFFFF6B75), modifier = Modifier.size(15.dp)) }
+                                            IconButton(onClick = { onDeleteLayer(layer.id); if (selectedId == layer.id) selectedId = null }, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.DeleteOutline, "Delete", tint = Color(0xFFDDDDDD), modifier = Modifier.size(15.dp)) }
                                         }
                                     }
                                 }
@@ -167,7 +167,7 @@ fun EditorScreen(
                         EditorTab.BACKGROUND -> {
                             Text("BACKGROUND", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
-                                listOf(Color(0xFF10131D), Color(0xFF18243A), Color(0xFF251333), Color(0xFF202020), Color.Black).forEach { swatch ->
+                                listOf(Color(0xFF10131D), Color(0xFF424242), Color(0xFF505050), Color(0xFF202020), Color.Black).forEach { swatch ->
                                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(swatch).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).clickable { background = swatch })
                                 }
                             }
@@ -213,37 +213,95 @@ fun EditorScreen(
 
     if (showAddDialog) {
         val options = listOf(
-            Triple("Text", "Text object", LayerType.TEXT),
-            Triple("Clock", "System clock and date", LayerType.CLOCK),
-            Triple("Rectangle", "Rectangle shape", LayerType.SHAPE_RECT),
-            Triple("Circle", "Circle shape", LayerType.SHAPE_CIRCLE),
-            Triple("Image", "Image layer", LayerType.IMAGE),
-            Triple("Animated image (GIF)", "Animated image layer", LayerType.GIF),
-            Triple("Weather", "Weather widget", LayerType.WEATHER),
-            Triple("Battery", "Battery widget", LayerType.BATTERY),
-            Triple("Music", "Now playing widget", LayerType.MUSIC)
+            Triple("Komponent", "Add a prebuilt reusable component (signal indicators, battery icons...) or create your own", LayerType.TEXT),
+            Triple("Text", "This item allows you to enter any text, choose examples or create your own string using available functions", LayerType.TEXT),
+            Triple("Shape", "Create a rectangle, a circle etc and fill them with colors, gradients and more", LayerType.SHAPE_RECT),
+            Triple("Image", "A simple object holding a static picture", LayerType.IMAGE),
+            Triple("Icon", "Scalable, vector based icons from different packs", LayerType.IMAGE),
+            Triple("Progress", "Create progress bars with different styles, shapes and colors", LayerType.SHAPE_RECT),
+            Triple("Morphing Text", "Single line text with transformations like curving and flipping", LayerType.TEXT),
+            Triple("Series", "Customizable series for dates, time, battery and more with multiple style configurations", LayerType.TEXT),
+            Triple("Overlap Group", "A container for other objects that supports transformations and allows item grouping and gravity", LayerType.TEXT),
+            Triple("Stack Group", "A container for other objects that allows items to be stacked horizontally and vertically", LayerType.TEXT),
+            Triple("Animated Image", "A simple object holding an animated picture (eg GIFs)", LayerType.GIF)
         )
-        AlertDialog(
+        val left = options.filterIndexed { index, _ -> index % 2 == 0 }
+        val right = options.filterIndexed { index, _ -> index % 2 == 1 }
+        Dialog(
             onDismissRequest = { showAddDialog = false },
-            containerColor = Color(0xFF151B29),
-            title = { Text("Add Item", color = NeonCyan, fontWeight = FontWeight.Bold) },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 410.dp)) {
-                    items(options) { option ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            val type = option.third
-                            onAddLayer(LayerModel(id = System.nanoTime().toString(), name = option.first, type = type, x = 60f, y = 100f, width = if (type == LayerType.SHAPE_CIRCLE) 100f else 200f, height = if (type == LayerType.SHAPE_CIRCLE) 100f else 64f, textContent = if (type == LayerType.TEXT) "Edit text" else option.first))
-                            showAddDialog = false
-                        }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.AddCircleOutline, null, tint = NeonCyan)
-                            Spacer(Modifier.width(12.dp))
-                            Column { Text(option.first, color = Color.White, fontSize = 13.sp); Text(option.second, color = Color.Gray, fontSize = 10.sp) }
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(Modifier.fillMaxSize().background(Color(0xFF303030))) {
+                Row(
+                    Modifier.fillMaxWidth().height(56.dp).background(Color(0xFF424242)).clickable { showAddDialog = false }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Menu, "Menu", tint = Color.White)
+                    Spacer(Modifier.width(18.dp))
+                    Text("Add Item", color = Color.White, fontSize = 18.sp)
+                }
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    @Composable
+                    fun itemColumn(itemsForColumn: List<Triple<String, String, LayerType>>) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                            itemsForColumn.forEach { option ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        val type = option.third
+                                        onAddLayer(LayerModel(
+                                            id = System.nanoTime().toString(),
+                                            name = option.first,
+                                            type = type,
+                                            x = 60f,
+                                            y = 100f,
+                                            width = if (type == LayerType.SHAPE_CIRCLE) 100f else 200f,
+                                            height = if (type == LayerType.SHAPE_CIRCLE) 100f else 64f,
+                                            textContent = if (type == LayerType.TEXT) "Edit text" else option.first
+                                        ))
+                                        showAddDialog = false
+                                    },
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF606060)),
+                                    shape = RoundedCornerShape(1.dp),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                ) {
+                                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                when (option.first) {
+                                                    "Komponent" -> Icons.Default.Inventory2
+                                                    "Text" -> Icons.Default.TextFields
+                                                    "Shape" -> Icons.Default.Category
+                                                    "Image" -> Icons.Default.Image
+                                                    "Icon" -> Icons.Default.Extension
+                                                    "Progress" -> Icons.Default.DonutLarge
+                                                    "Morphing Text" -> Icons.Default.FormatItalic
+                                                    "Series" -> Icons.Default.FormatListNumbered
+                                                    "Overlap Group" -> Icons.Default.Layers
+                                                    "Stack Group" -> Icons.Default.Storage
+                                                    else -> Icons.Default.Movie
+                                                },
+                                                contentDescription = null,
+                                                tint = Color(0xFFE0E0E0),
+                                                modifier = Modifier.size(27.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(option.first, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+                                        }
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(option.second, color = Color(0xFFE0E0E0), fontSize = 14.sp, lineHeight = 20.sp)
+                                    }
+                                }
+                            }
                         }
                     }
+                    itemColumn(left)
+                    itemColumn(right)
                 }
-            },
-            confirmButton = { TextButton(onClick = { showAddDialog = false }) { Text("Close", color = NeonPurple) } }
-        )
+            }
+        }
     }
 }
 
