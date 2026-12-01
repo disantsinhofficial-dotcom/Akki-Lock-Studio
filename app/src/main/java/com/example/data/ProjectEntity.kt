@@ -8,8 +8,8 @@ data class ProjectEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     val name: String,
-    val type: String, // "LOCKSCREEN", "LIVEWALLPAPER", "WIDGET"
-    val jsonLayers: String, // JSON serialization of layers & animations
+    val type: String,
+    val jsonLayers: String,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -24,23 +24,33 @@ data class LayerModel(
     val rotation: Float = 0f,
     val scale: Float = 1f,
     val alpha: Float = 1f,
-    val colorHex: String = "#FF00FFFF", // Neon cyan/pink
+    val colorHex: String = "#FFFFFFFF",
     val textContent: String = "Akki Studio",
     val fontSize: Float = 24f,
-    val fontName: String = "Default",
+    val fontName: String = "sans-serif",
     val assetPath: String = "",
     val blurRadius: Float = 0f,
-    val glowRadius: Float = 10f,
+    val glowRadius: Float = 0f,
     val isLocked: Boolean = false,
     val isHidden: Boolean = false,
     val animationType: AnimationType = AnimationType.NONE,
-    val animationDuration: Long = 2000L
+    val animationDuration: Long = 2000L,
+    val touchAction: TouchAction = TouchAction.NONE,
+    val touchValue: String = "",
+    val groupId: String = "",
+    val animationLoop: Boolean = true,
+    val animationDelay: Long = 0L
 )
 
 enum class LayerType {
-    TEXT, SHAPE_RECT, SHAPE_CIRCLE, IMAGE, GIF, LOTTIE, CLOCK, WEATHER, BATTERY, MUSIC
+    TEXT, SHAPE_RECT, SHAPE_CIRCLE, IMAGE, GIF, LOTTIE, CLOCK, WEATHER, BATTERY, MUSIC,
+    PROGRESS, GROUP_OVERLAP, GROUP_STACK, ICON
 }
 
 enum class AnimationType {
     NONE, PULSE, ROTATE, FLOAT, FADE, GLOW
+}
+
+enum class TouchAction {
+    NONE, OPEN_APP, OPEN_URL, TOGGLE_VISIBILITY, NEXT_PROJECT, PLAY_PAUSE
 }
