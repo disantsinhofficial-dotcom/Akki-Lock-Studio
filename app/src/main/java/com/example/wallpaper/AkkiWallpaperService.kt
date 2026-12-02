@@ -105,11 +105,27 @@ class AkkiWallpaperService : WallpaperService() {
 
         private fun hasAnimatedLayers(): Boolean {
             val layers = projectLayers()
+            val now = android.os.SystemClock.uptimeMillis()
             for (i in 0 until layers.length()) {
                 val layer = layers.optJSONObject(i) ?: continue
-                if (!layer.optBoolean("isHidden", false) &&
-                    (layer.optString("type") == "GIF" ||
-                     layer.optString("animationType", "NONE") != "NONE")) return true
+                if (layer.optBoolean("isHidden", false)) continue
+                val delay = layer.optLong("animationDelay", 0L).coerceAtLeast(0L)
+                when (layer.optString("type")) {
+                    "GIF" -> {
+                        val source = layer.optString("assetPath", "")
+                        if (source.isBlank()) continue
+                        if (layer.optBoolean("animationLoop", true)) return true
+                        val start = gifStartTimes[source] ?: now
+                        val duration = gifMovies[source]?.duration()?.toLong()?.takeIf { it > 0L } ?: 1000L
+                        if (now - start < delay + duration) return true
+                    }
+                }
+                val animationName = layer.optString("animationType", "NONE")
+                if (animationName != "NONE") {
+                    if (layer.optBoolean("animationLoop", true)) return true
+                    val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(250L)
+                    if (now - startedAt < delay + duration) return true
+                }
             }
             return false
         }
