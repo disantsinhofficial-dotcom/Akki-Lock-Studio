@@ -252,7 +252,9 @@ class AkkiWallpaperService : WallpaperService() {
                 }
                 "PROGRESS" -> {
                     val maxValue = layer.optDouble("progressMax", 100.0).toFloat().coerceAtLeast(0.001f)
-                    val value = layer.optDouble("progressValue", 0.0).toFloat().coerceIn(0f, maxValue)
+                    val formulaValue = layer.optString("formula", "").takeIf { it.isNotBlank() }
+                        ?.let { ProjectRuntime.evaluateFormula(it, globals) }?.toFloat()
+                    val value = (formulaValue ?: layer.optDouble("progressValue", 0.0).toFloat()).coerceIn(0f, maxValue)
                     val progressColor = parseColor(layer.optString("progressColor", layer.optString("colorHex", "#FFBDBDBD")))
                     val trackColor = parseColor(layer.optString("borderColor", "#55333333"))
                     val stroke = layer.optDouble("borderWidth", 6.0).toFloat().coerceAtLeast(1f)
@@ -290,6 +292,19 @@ class AkkiWallpaperService : WallpaperService() {
                 }
             }
             canvas.restoreToCount(save)
+        }
+
+        private fun projectGlobals(layers: JSONArray): Map<String, Double> {
+            val values = LinkedHashMap<String, Double>()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                val name = layer.optString("globalName", "").trim()
+                if (name.isNotEmpty()) {
+                    val value = layer.optDouble("progressValue", Double.NaN)
+                    if (value.isFinite()) values[name] = value
+                }
+            }
+            return values
         }
 
         private fun keyframeValue(layer: org.json.JSONObject, property: String, timeMs: Long): Float? {
