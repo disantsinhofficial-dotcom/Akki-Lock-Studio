@@ -243,6 +243,14 @@ fun EditorScreen(
                                             Text(layer.name, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                             IconButton(onClick = { onUpdateLayer(layer.copy(isHidden = !layer.isHidden)) }, modifier = Modifier.size(27.dp)) { Icon(if (layer.isHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Visibility", modifier = Modifier.size(15.dp)) }
                                             IconButton(onClick = { onUpdateLayer(layer.copy(isLocked = !layer.isLocked)) }, modifier = Modifier.size(27.dp)) { Icon(if (layer.isLocked) Icons.Default.Lock else Icons.Default.LockOpen, "Lock", modifier = Modifier.size(15.dp)) }
+                                            IconButton(onClick = {
+                                                val index = layers.indexOfFirst { it.id == layer.id }
+                                                if (index > 0) onReplaceLayers(layers.toMutableList().apply { add(index - 1, removeAt(index)) })
+                                            }, modifier = Modifier.size(25.dp)) { Icon(Icons.Default.ArrowUpward, "Move layer up", modifier = Modifier.size(14.dp)) }
+                                            IconButton(onClick = {
+                                                val index = layers.indexOfFirst { it.id == layer.id }
+                                                if (index in 0 until layers.lastIndex) onReplaceLayers(layers.toMutableList().apply { add(index + 1, removeAt(index)) })
+                                            }, modifier = Modifier.size(25.dp)) { Icon(Icons.Default.ArrowDownward, "Move layer down", modifier = Modifier.size(14.dp)) }
                                             IconButton(onClick = { onAddLayer(layer.copy(id = System.nanoTime().toString(), name = layer.name + " copy", x = layer.x + 18f, y = layer.y + 18f)) }, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.ContentCopy, "Duplicate", modifier = Modifier.size(15.dp)) }
                                             IconButton(onClick = { onDeleteLayer(layer.id); if (selectedId == layer.id) selectedId = null }, modifier = Modifier.size(27.dp)) { Icon(Icons.Default.DeleteOutline, "Delete", tint = Color(0xFFDDDDDD), modifier = Modifier.size(15.dp)) }
                                         }
@@ -391,6 +399,11 @@ fun EditorScreen(
                                 Card(
                                     modifier = Modifier.fillMaxWidth().clickable {
                                         val type = option.third
+                                        if (option.first == "Image" || option.first == "Animated Image") {
+                                            assetPicker.launch(arrayOf("image/*"))
+                                            showAddDialog = false
+                                            return@clickable
+                                        }
                                         onAddLayer(LayerModel(
                                             id = System.nanoTime().toString(),
                                             name = option.first,
