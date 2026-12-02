@@ -3,10 +3,14 @@ package com.example.data
 /** Small deterministic runtime for project globals, numeric formulas and keyframe tracks. */
 object ProjectRuntime {
     fun evaluateFormula(expression: String, globals: Map<String, Double>): Double? =
-        runCatching { FormulaParser(expression, globals).parse() }.getOrNull()
+        runCatching { FormulaParser(expression, globals).parse().also { require(it.isFinite()) } }.getOrNull()
 
     fun keyframeValue(frames: List<AnimationKeyframe>, property: String, timeMs: Long): Float? {
-        val track = frames.filter { it.property.equals(property, true) }.sortedBy { it.timeMs }
+        val track = frames.asSequence()
+            .filter { it.property.equals(property, true) && it.timeMs >= 0L && it.value.isFinite() }
+            .sortedBy { it.timeMs }
+            .distinctBy { it.timeMs }
+            .toList()
         if (track.isEmpty()) return null
         if (timeMs <= track.first().timeMs) return track.first().value
         if (timeMs >= track.last().timeMs) return track.last().value
@@ -37,8 +41,8 @@ object ProjectRuntime {
             while (true) {
                 whitespace()
                 value = when (peek()) {
-                    '+' -> { index++; value + term() }
-                    '-' -> { index++; value - term() }
+                    '+' -> { index++; (value + term()).also { require(it.isFinite()) } }
+                    '-' -> { index++; (value - term()).also { require(it.isFinite()) } }
                     else -> return value
                 }
             }
@@ -48,9 +52,9 @@ object ProjectRuntime {
             while (true) {
                 whitespace()
                 value = when (peek()) {
-                    '*' -> { index++; value * atom() }
-                    '/' -> { index++; value / atom() }
-                    '%' -> { index++; value % atom() }
+                    '*' -> { index++; (value * atom()).also { require(it.isFinite()) } }
+                    '/' -> { index++; val divisor = atom(); require(divisor != 0.0); (value / divisor).also { require(it.isFinite()) } }
+                    '%' -> { index++; val divisor = atom(); require(divisor != 0.0); (value % divisor).also { require(it.isFinite()) } }
                     else -> return value
                 }
             }
