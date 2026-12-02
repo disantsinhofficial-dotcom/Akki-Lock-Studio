@@ -9,7 +9,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+// Robolectric 4.16.1 does not provide an Android 36 runtime yet.
+// This resource-only test does not depend on API 36 behavior.
+@Config(sdk = [35])
 class ExampleRobolectricTest {
 
   @Test
