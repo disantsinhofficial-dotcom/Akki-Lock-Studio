@@ -182,7 +182,13 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { currentScreen = "dashboard" }
                         )
-                        "motion" -> MotionStudioScreen(onBack = { currentScreen = "dashboard" })
+                        "motion" -> MotionStudioScreen(
+                            layers = currentLayers,
+                            onUpdateLayer = { updated ->
+                                saveCurrentProjectLayers(currentLayers.map { if (it.id == updated.id) updated else it })
+                            },
+                            onBack = { currentScreen = if (currentProject != null) "editor" else "dashboard" }
+                        )
                         "widgets" -> WidgetStudioScreen(onBack = { currentScreen = "dashboard" })
                         "ai" -> AiAssistantScreen(onBack = { currentScreen = "dashboard" })
                         "settings" -> SettingsScreen(onBack = { currentScreen = "dashboard" })
