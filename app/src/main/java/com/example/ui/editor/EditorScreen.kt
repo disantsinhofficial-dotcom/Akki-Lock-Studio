@@ -30,6 +30,7 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.example.data.TouchAction
+import com.example.data.ProjectGlobal
 import com.example.data.AnimationKeyframe
 import com.example.data.ProjectRuntime
 import androidx.compose.ui.Alignment
@@ -64,6 +65,8 @@ fun EditorScreen(
     onUpdateLayer: (LayerModel) -> Unit,
     onDeleteLayer: (String) -> Unit,
     onReplaceLayers: (List<LayerModel>) -> Unit,
+    globals: List<ProjectGlobal>,
+    onUpdateGlobals: (List<ProjectGlobal>) -> Unit,
     onBack: () -> Unit
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -304,25 +307,36 @@ fun EditorScreen(
                             }
                         }
                         EditorTab.GLOBALS -> {
+                            var newGlobalName by remember { mutableStateOf("") }
+                            var newGlobalValue by remember { mutableStateOf("0") }
                             Text("GLOBALS & FORMULAS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("Select a Progress object to expose a named numeric global. Other Progress objects can use its name in their formula.", color = Color.LightGray, fontSize = 10.sp)
-                            selected?.let { layer ->
-                                OutlinedTextField(
-                                    value = layer.globalName,
-                                    onValueChange = { onUpdateLayer(layer.copy(globalName = it.filter { ch -> ch.isLetterOrDigit() || ch == '_' })) },
-                                    label = { Text("Global name (e.g. battery)") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = layer.formula,
-                                    onValueChange = { onUpdateLayer(layer.copy(formula = it)) },
-                                    label = { Text("Progress formula (e.g. battery / 2)") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Text("This object's progress value is available under its global name. Formula evaluation supports +, -, *, /, %, and parentheses.", color = Color.Gray, fontSize = 9.sp)
-                            } ?: Text("Select a Progress object to configure its global name or formula.", color = Color.Gray, fontSize = 10.sp)
+                            Text("Create reusable numeric/string values. Use a global name in formulas, for example battery / 2.", color = Color.LightGray, fontSize = 10.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = newGlobalName, onValueChange = { newGlobalName = it.filter { ch -> ch.isLetterOrDigit() || ch == '_' } }, label = { Text("Name") }, modifier = Modifier.weight(1f), singleLine = true)
+                                OutlinedTextField(value = newGlobalValue, onValueChange = { newGlobalValue = it }, label = { Text("Value") }, modifier = Modifier.weight(1f), singleLine = true)
+                                IconButton(onClick = {
+                                    val name = newGlobalName.trim()
+                                    if (name.isNotEmpty() && globals.none { it.name == name }) {
+                                        onUpdateGlobals(globals + ProjectGlobal(name = name, value = newGlobalValue))
+                                        newGlobalName = ""; newGlobalValue = "0"
+                                    }
+                                }) { Icon(Icons.Default.AddCircle, "Add global", tint = Color(0xFFE6E6E6)) }
+                            }
+                            if (globals.isEmpty()) Text("No globals yet. Add one above.", color = Color.Gray, fontSize = 10.sp)
+                            globals.forEach { global ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    OutlinedTextField(value = global.name, onValueChange = { name -> if (name.isNotBlank() && globals.none { it.name == name && it.name != global.name }) onUpdateGlobals(globals.map { if (it.name == global.name) it.copy(name = name.filter { ch -> ch.isLetterOrDigit() || ch == '_' }) else it }) }, label = { Text("Name") }, modifier = Modifier.weight(1f), singleLine = true)
+                                    OutlinedTextField(value = global.value, onValueChange = { value -> onUpdateGlobals(globals.map { if (it.name == global.name) it.copy(value = value) else it }) }, label = { Text("Value") }, modifier = Modifier.weight(1f), singleLine = true)
+                                    IconButton(onClick = { onUpdateGlobals(globals.filterNot { it.name == global.name }) }) { Icon(Icons.Default.DeleteOutline, "Delete global", tint = Color.LightGray) }
+                                }
+                                OutlinedTextField(value = global.formula, onValueChange = { formula -> onUpdateGlobals(globals.map { if (it.name == global.name) it.copy(formula = formula) else it }) }, label = { Text("Formula (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                val numericGlobals = globals.mapNotNull { it.value.toDoubleOrNull()?.let { value -> global.name to value } }.toMap()
+                                val preview = ProjectRuntime.evaluateFormula(global.formula, numericGlobals)
+                                if (global.formula.isNotBlank()) Text("Preview: " + (preview?.toString() ?: "Invalid formula / unknown global"), color = if (preview == null) Color(0xFFFF8A80) else Color(0xFF80CBC4), fontSize = 9.sp)
+                            }
+                            selected?.takeIf { it.type == LayerType.PROGRESS }?.let { layer ->
+                                OutlinedTextField(value = layer.formula, onValueChange = { onUpdateLayer(layer.copy(formula = it)) }, label = { Text("Selected progress formula") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            }
                         }
                         EditorTab.ANIMATIONS -> {
                             Text("ANIMATIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
