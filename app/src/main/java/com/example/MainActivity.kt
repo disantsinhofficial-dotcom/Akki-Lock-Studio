@@ -107,6 +107,17 @@ class MainActivity : ComponentActivity() {
                                 selectedProjectId = id
                                 currentScreen = "editor"
                             },
+                            onRenameProject = { id, name -> lifecycleScope.launch {
+                                dao.getProjectById(id)?.let { dao.updateProject(it.copy(name = name, updatedAt = System.currentTimeMillis())) }
+                            } },
+                            onDuplicateProject = { id -> lifecycleScope.launch {
+                                dao.getProjectById(id)?.let { source ->
+                                    dao.insertProject(source.copy(id = 0L, name = source.name + " copy", updatedAt = System.currentTimeMillis()))
+                                }
+                            } },
+                            onDeleteProject = { id -> lifecycleScope.launch {
+                                dao.getProjectById(id)?.let { dao.deleteProject(it) }
+                            } },
                             onOpenMotionStudio = { currentScreen = "motion" },
                             onOpenWidgetStudio = { currentScreen = "widgets" },
                             onOpenAiAssistant = { currentScreen = "ai" },
