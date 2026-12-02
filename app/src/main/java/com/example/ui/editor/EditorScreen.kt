@@ -73,6 +73,7 @@ fun EditorScreen(
     var showProperties by remember { mutableStateOf(false) }
     var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var backgroundAssetPath by remember { mutableStateOf("") }
+    var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
