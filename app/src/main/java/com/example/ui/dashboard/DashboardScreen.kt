@@ -25,6 +25,9 @@ fun DashboardScreen(
     projects: List<ProjectEntity>,
     onNewProject: (String, String) -> Unit,
     onOpenProject: (Long) -> Unit,
+    onRenameProject: (Long, String) -> Unit,
+    onDuplicateProject: (Long) -> Unit,
+    onDeleteProject: (Long) -> Unit,
     onOpenMotionStudio: () -> Unit,
     onOpenWidgetStudio: () -> Unit,
     onOpenAiAssistant: () -> Unit,
@@ -34,6 +37,10 @@ fun DashboardScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("") }
     var projectType by remember { mutableStateOf("LOCKSCREEN") }
+    var menuProject by remember { mutableStateOf<ProjectEntity?>(null) }
+    var renameProject by remember { mutableStateOf<ProjectEntity?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var deleteProject by remember { mutableStateOf<ProjectEntity?>(null) }
 
     Scaffold(
         topBar = {
@@ -165,12 +172,35 @@ fun DashboardScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text("Type: ${project.type}", color = Color.White, fontSize = 12.sp)
                                 }
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                                    Box {
+                                        IconButton(onClick = { menuProject = project }) { Icon(Icons.Default.MoreVert, "Project options", tint = Color.White) }
+                                        DropdownMenu(expanded = menuProject?.id == project.id, onDismissRequest = { menuProject = null }) {
+                                            DropdownMenuItem(text = { Text("Rename") }, onClick = { renameText = project.name; renameProject = project; menuProject = null })
+                                            DropdownMenuItem(text = { Text("Duplicate") }, onClick = { onDuplicateProject(project.id); menuProject = null })
+                                            DropdownMenuItem(text = { Text("Delete") }, onClick = { deleteProject = project; menuProject = null })
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+
+        renameProject?.let { project ->
+            AlertDialog(onDismissRequest = { renameProject = null }, title = { Text("Rename project") },
+                text = { OutlinedTextField(value = renameText, onValueChange = { renameText = it }, label = { Text("Project name") }) },
+                confirmButton = { TextButton(onClick = { if (renameText.isNotBlank()) onRenameProject(project.id, renameText.trim()); renameProject = null }) { Text("Save") } },
+                dismissButton = { TextButton(onClick = { renameProject = null }) { Text("Cancel") } })
+        }
+        deleteProject?.let { project ->
+            AlertDialog(onDismissRequest = { deleteProject = null }, title = { Text("Delete project?") },
+                text = { Text("This project will be permanently deleted.") },
+                confirmButton = { TextButton(onClick = { onDeleteProject(project.id); deleteProject = null }) { Text("Delete") } },
+                dismissButton = { TextButton(onClick = { deleteProject = null }) { Text("Cancel") } })
         }
 
         if (showCreateDialog) {
