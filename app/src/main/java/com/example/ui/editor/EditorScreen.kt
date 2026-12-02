@@ -26,11 +26,10 @@ import android.graphics.Canvas
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import java.io.File
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.example.data.TouchAction
 import com.example.data.ProjectGlobal
+import com.example.data.ProjectDocument
+import com.example.data.ProjectBundleCodec
 import com.example.data.AnimationKeyframe
 import com.example.data.ProjectRuntime
 import androidx.compose.ui.Alignment
@@ -103,19 +102,23 @@ fun EditorScreen(
     }
 
     val selected = layers.firstOrNull { it.id == selectedId }
-    val layerListType = remember { Types.newParameterizedType(List::class.java, LayerModel::class.java) }
-    val layerJsonAdapter = remember { Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter<List<LayerModel>>(layerListType) }
-    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) runCatching {
-            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(layerJsonAdapter.toJson(layers)) }
+            val document = ProjectDocument(layers = layers, globals = globals)
+            context.contentResolver.openOutputStream(uri)?.let { output ->
+                ProjectBundleCodec.write(document, context.filesDir, output)
+            }
         }
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
-            val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: "[]"
-            val imported = layerJsonAdapter.fromJson(json) ?: emptyList()
-            onReplaceLayers(imported)
-            selectedId = imported.firstOrNull()?.id
+            val destination = File(context.filesDir, "project_assets/imported").apply { mkdirs() }
+            val imported = context.contentResolver.openInputStream(uri)?.use { input ->
+                ProjectBundleCodec.read(input, destination)
+            } ?: error("Could not read project archive")
+            onReplaceLayers(imported.layers)
+            onUpdateGlobals(imported.globals)
+            selectedId = imported.layers.firstOrNull()?.id
         }
     }
 
@@ -129,8 +132,8 @@ fun EditorScreen(
                     IconButton(onClick = { zoom = (zoom - 0.1f).coerceAtLeast(0.5f) }) { Icon(Icons.Default.ZoomOut, "Zoom out") }
                     Text((zoom * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
                     IconButton(onClick = { zoom = (zoom + 0.1f).coerceAtMost(1.5f) }) { Icon(Icons.Default.ZoomIn, "Zoom in") }
-                    IconButton(onClick = { importPicker.launch(arrayOf("application/json")) }) { Icon(Icons.Default.FileOpen, "Import project", tint = Color(0xFFE6E6E6)) }
-                    IconButton(onClick = { exportPicker.launch(projectName + ".json") }) { Icon(Icons.Default.FileDownload, "Export project", tint = Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { importPicker.launch(arrayOf("application/zip", "application/octet-stream")) }) { Icon(Icons.Default.FileOpen, "Import project", tint = Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { exportPicker.launch(projectName + ".akki.zip") }) { Icon(Icons.Default.FileDownload, "Export project", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { assetPicker.launch(arrayOf("image/*")) }) { Icon(Icons.Default.Image, "Import image/GIF", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { if (selected != null) showProperties = true }) { Icon(Icons.Default.Tune, "Object properties", tint = Color(0xFFE6E6E6)) }
