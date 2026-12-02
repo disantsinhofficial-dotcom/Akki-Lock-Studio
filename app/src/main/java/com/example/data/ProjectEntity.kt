@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -10,6 +11,8 @@ data class ProjectEntity(
     val name: String,
     val type: String,
     val jsonLayers: String,
+    @ColumnInfo(defaultValue = "'{}'")
+    val jsonDocument: String = "{}",
     val updatedAt: Long = System.currentTimeMillis()
 )
 
