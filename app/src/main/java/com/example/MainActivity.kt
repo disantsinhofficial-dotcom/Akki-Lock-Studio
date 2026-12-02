@@ -57,23 +57,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Load active project layers
-                    LaunchedEffect(selectedProjectId) {
-                        if (selectedProjectId != null) {
-                            val proj = dao.getProjectById(selectedProjectId!!)
-                            currentProject = proj
-                            if (proj != null) {
-                                currentLayers = try {
-                                    layerAdapter.fromJson(proj.jsonLayers) ?: emptyList()
-                                } catch (e: Exception) {
-                                    emptyList()
-                                }
-                                getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
-                                    .edit()
-                                    .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, proj.jsonLayers)
-                                    .apply()
-                            }
+                    fun activateProject(project: ProjectEntity) {
+                        currentProject = project
+                        currentLayers = try {
+                            layerAdapter.fromJson(project.jsonLayers) ?: emptyList()
+                        } catch (_: Exception) {
+                            emptyList()
                         }
+                        getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
+                            .edit()
+                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, project.jsonLayers)
+                            .apply()
+                        selectedProjectId = project.id
+                        currentScreen = "editor"
                     }
 
                     fun saveCurrentProjectLayers(newLayers: List<LayerModel>) {
@@ -98,14 +94,15 @@ class MainActivity : ComponentActivity() {
                                 lifecycleScope.launch {
                                     val defaultLayer = LayerModel(id = "1", name = "Default Clock", type = com.example.data.LayerType.CLOCK)
                                     val json = layerAdapter.toJson(listOf(defaultLayer))
-                                    val id = dao.insertProject(ProjectEntity(name = name, type = type, jsonLayers = json))
-                                    selectedProjectId = id
-                                    currentScreen = "editor"
+                                    val project = ProjectEntity(name = name, type = type, jsonLayers = json)
+                                    val id = dao.insertProject(project)
+                                    activateProject(project.copy(id = id))
                                 }
                             },
                             onOpenProject = { id ->
-                                selectedProjectId = id
-                                currentScreen = "editor"
+                                lifecycleScope.launch {
+                                    dao.getProjectById(id)?.let(::activateProject)
+                                }
                             },
                             onRenameProject = { id, name -> lifecycleScope.launch {
                                 dao.getProjectById(id)?.let { dao.updateProject(it.copy(name = name, updatedAt = System.currentTimeMillis())) }
