@@ -112,7 +112,13 @@ class AkkiWallpaperService : WallpaperService() {
                 if (canvas != null) {
                     val width = canvas.width.toFloat()
                     val height = canvas.height.toFloat()
-                    canvas.drawColor(Color.BLACK)
+                    val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    val backgroundPath = prefs.getString("background_asset", "") ?: ""
+                    if (backgroundPath.isNotBlank()) {
+                        drawStaticImage(canvas, backgroundPath, RectF(0f, 0f, width, height))
+                    } else {
+                        canvas.drawColor(prefs.getInt("background_color", Color.BLACK))
+                    }
                     val layers = projectLayers()
                     for (i in 0 until layers.length()) {
                         val layer = layers.optJSONObject(i) ?: continue
@@ -239,16 +245,15 @@ class AkkiWallpaperService : WallpaperService() {
                         packageManager.getLaunchIntentForPackage(layer.optString("touchValue"))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { startActivity(it) }
                     }
                     "TOGGLE_VISIBILITY" -> {
-                        layer.put("isHidden", true)
-                        projectLayers().let { all ->
-                            val updated = JSONArray()
-                            for (j in 0 until all.length()) {
-                                val item = all.optJSONObject(j) ?: continue
-                                if (item.optString("id") == layer.optString("id")) item.put("isHidden", !item.optBoolean("isHidden", false))
-                                updated.put(item)
+                        val updated = projectLayers()
+                        for (j in 0 until updated.length()) {
+                            val item = updated.optJSONObject(j) ?: continue
+                            if (item.optString("id") == layer.optString("id")) {
+                                item.put("isHidden", !item.optBoolean("isHidden", false))
+                                break
                             }
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAYERS, updated.toString()).apply()
                         }
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAYERS, updated.toString()).apply()
                         handler.removeCallbacks(frame)
                         handler.post(frame)
                     }
