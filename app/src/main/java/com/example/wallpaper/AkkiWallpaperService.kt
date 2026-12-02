@@ -15,6 +15,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import android.view.MotionEvent
 import com.example.data.AnimationType
+import com.example.data.ProjectRuntime
 import org.json.JSONArray
 import java.io.File
 import android.content.Intent
@@ -182,7 +183,15 @@ class AkkiWallpaperService : WallpaperService() {
             val rotation = layer.optDouble("rotation", 0.0).toFloat()
             val type = layer.optString("type", "TEXT")
             val color = parseColor(layer.optString("colorHex", "#FFFFFFFF"))
-            val bounds = RectF(x, y, x + w * scale, y + h * scale)
+            val elapsedForLayer = (android.os.SystemClock.uptimeMillis() - startedAt - layer.optLong("animationDelay", 0L)).coerceAtLeast(0L)
+            val keyframeDuration = layer.optLong("animationDuration", 2000L).coerceAtLeast(1L)
+            val keyframeTime = if (layer.optBoolean("animationReverse", false)) keyframeDuration - (elapsedForLayer % keyframeDuration) else elapsedForLayer % keyframeDuration
+            val animatedX = keyframeValue(layer, "x", keyframeTime) ?: x
+            val animatedY = keyframeValue(layer, "y", keyframeTime) ?: y
+            val animatedScale = keyframeValue(layer, "scale", keyframeTime) ?: scale
+            val animatedAlpha = keyframeValue(layer, "alpha", keyframeTime) ?: alpha.toFloat() / 255f
+            val animatedRotation = keyframeValue(layer, "rotation", keyframeTime) ?: rotation
+            val bounds = RectF(animatedX, animatedY, animatedX + w * animatedScale, animatedY + h * animatedScale)
             val animationName = layer.optString("animationType", "NONE")
             val animationType = runCatching { AnimationType.valueOf(animationName) }.getOrDefault(AnimationType.NONE)
             val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(250L)
@@ -196,9 +205,9 @@ class AkkiWallpaperService : WallpaperService() {
                 offset(0f, animation.offsetY)
             }
             val save = canvas.save()
-            canvas.rotate(rotation + animation.rotation, animatedBounds.centerX(), animatedBounds.centerY())
+            canvas.rotate(animatedRotation + animation.rotation, animatedBounds.centerX(), animatedBounds.centerY())
             canvas.scale(animation.scale, animation.scale, animatedBounds.centerX(), animatedBounds.centerY())
-            paint.alpha = (alpha * animation.alpha).toInt().coerceIn(0, 255)
+            paint.alpha = (animatedAlpha.coerceIn(0f, 1f) * 255f * animation.alpha).toInt().coerceIn(0, 255)
             paint.color = color
             paint.style = Paint.Style.FILL
 
@@ -265,6 +274,23 @@ class AkkiWallpaperService : WallpaperService() {
                 }
             }
             canvas.restoreToCount(save)
+        }
+
+        private fun keyframeValue(layer: org.json.JSONObject, property: String, timeMs: Long): Float? {
+            val jsonFrames = layer.optJSONArray("keyframes") ?: return null
+            if (jsonFrames.length() == 0) return null
+            val frames = ArrayList<com.example.data.AnimationKeyframe>(jsonFrames.length())
+            for (index in 0 until jsonFrames.length()) {
+                val item = jsonFrames.optJSONObject(index) ?: continue
+                if (!item.has("timeMs") || !item.has("property") || !item.has("value")) continue
+                frames += com.example.data.AnimationKeyframe(
+                    timeMs = item.optLong("timeMs"),
+                    property = item.optString("property"),
+                    value = item.optDouble("value").toFloat(),
+                    easing = item.optString("easing", "LINEAR")
+                )
+            }
+            return ProjectRuntime.keyframeValue(frames, property, timeMs)
         }
 
         private fun openAsset(source: String) = try {
