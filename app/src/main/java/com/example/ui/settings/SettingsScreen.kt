@@ -51,7 +51,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             item {
                 Text("Live Wallpaper Integration", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("Apply Akki Lock Studio live wallpaper directly to your Android home screen.", color = Color.Gray, fontSize = 14.sp)
+                Text("Open Android's wallpaper preview. Your device may offer Home screen, Lock screen, or Both; availability depends on ColorOS.", color = Color.Gray, fontSize = 14.sp)
             }
 
             item {
@@ -79,7 +79,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ) {
                     Icon(Icons.Default.Wallpaper, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Apply Live Wallpaper System-Wide", fontWeight = FontWeight.Bold)
+                    Text("Preview & Apply Live Wallpaper", fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -92,9 +92,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Version 1.0.0 Production", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Development build · Feature verification in progress", color = Color.White, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Ultimate combination of KLCK and KLWP with advanced animations, proper GIF rendering, 3D parallax, and Gemini AI design assistance.", color = Color.Gray, fontSize = 14.sp)
+                        Text("Akki Lock Studio is an independent lock-screen design and live-wallpaper editor. Some KLCK-style editing tools and device-specific lock-screen features are still being implemented and tested.", color = Color.Gray, fontSize = 14.sp)
                     }
                 }
             }
