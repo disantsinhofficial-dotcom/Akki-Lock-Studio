@@ -72,16 +72,19 @@ class MainActivity : ComponentActivity() {
                             val migrated = ProjectDocumentCodec.encode(
                                 ProjectDocumentCodec.fromLegacyLayers(currentLayers)
                             )
+                            val migratedProject = project.copy(
+                                jsonLayers = layerAdapter.toJson(currentLayers),
+                                jsonDocument = migrated,
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            currentProject = migratedProject
                             lifecycleScope.launch {
-                                dao.updateProject(project.copy(
-                                    jsonDocument = migrated,
-                                    updatedAt = System.currentTimeMillis()
-                                ))
+                                dao.updateProject(migratedProject)
                             }
                         }
                         getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
                             .edit()
-                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, project.jsonLayers)
+                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, layerAdapter.toJson(currentLayers))
                             .apply()
                         selectedProjectId = project.id
                         currentScreen = "editor"
