@@ -1,0 +1,142 @@
+package com.example.data
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** Portable project archive: versioned project.json plus project-owned assets. */
+object ProjectBundleCodec {
+    private const val MANIFEST = "project.json"
+    private const val ASSET_PREFIX = "assets/"
+    private const val MAX_ENTRIES = 256
+    private const val MAX_ENTRY_BYTES = 32L * 1024L * 1024L
+    private const val MAX_TOTAL_BYTES = 128L * 1024L * 1024L
+
+    fun write(document: ProjectDocument, appFilesDirectory: File, output: OutputStream) {
+        val root = appFilesDirectory.canonicalFile
+        val bundleAssets = linkedMapOf<String, ByteArray>()
+        val assetRecords = mutableListOf<ProjectAsset>()
+        val rewrittenLayers = document.layers.map { layer ->
+            if (layer.assetPath.isBlank()) return@map layer
+            val source = File(layer.assetPath).canonicalFile
+            require(source.isFile && source.path.startsWith(root.path + File.separator)) {
+                "Layer asset must be an existing file inside app storage"
+            }
+            val assetId = "asset_" + sha256(source.path).take(16)
+            val extension = source.extension.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
+            val relativePath = ASSET_PREFIX + assetId + "." + extension
+            if (!bundleAssets.containsKey(relativePath)) {
+                bundleAssets[relativePath] = source.readBytes()
+                assetRecords += ProjectAsset(
+                    id = assetId,
+                    displayName = source.name,
+                    relativePath = relativePath,
+                    mimeType = mimeType(extension),
+                    isAnimated = layer.type == LayerType.GIF
+                )
+            }
+            layer.copy(assetPath = relativePath)
+        }
+        val portable = document.copy(layers = rewrittenLayers, assets = assetRecords)
+        ZipOutputStream(output).use { zip ->
+            zip.putNextEntry(ZipEntry(MANIFEST))
+            zip.write(ProjectDocumentCodec.encode(portable).toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+            bundleAssets.forEach { (path, bytes) ->
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            zip.finish()
+        }
+    }
+
+    fun read(input: InputStream, destinationDirectory: File): ProjectDocument {
+        val entries = linkedMapOf<String, ByteArray>()
+        var totalBytes = 0L
+        ZipInputStream(input).use { zip ->
+            var count = 0
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                count++
+                require(count <= MAX_ENTRIES) { "Project archive contains too many entries" }
+                if (!entry.isDirectory) {
+                    val name = validateEntryName(entry.name)
+                    require(name == MANIFEST || name.startsWith(ASSET_PREFIX)) { "Unexpected project archive entry" }
+                    require(!entries.containsKey(name)) { "Duplicate project archive entry" }
+                    val bytes = readLimited(zip, MAX_ENTRY_BYTES)
+                    totalBytes += bytes.size
+                    require(totalBytes <= MAX_TOTAL_BYTES) { "Project archive is too large" }
+                    entries[name] = bytes
+                }
+                zip.closeEntry()
+            }
+        }
+
+        val manifest = requireNotNull(entries[MANIFEST]) { "Project archive is missing project.json" }
+        val document = ProjectDocumentCodec.decode(manifest.toString(Charsets.UTF_8))
+        val destination = destinationDirectory.canonicalFile.apply { mkdirs() }
+        require(destination.isDirectory) { "Could not create project asset directory" }
+        val extractedPaths = mutableMapOf<String, String>()
+        document.assets.forEach { asset ->
+            val relative = validateEntryName(asset.relativePath)
+            require(relative.startsWith(ASSET_PREFIX)) { "Project asset path is invalid" }
+            val bytes = requireNotNull(entries[relative]) { "Project archive is missing " + asset.displayName }
+            val extension = File(relative).extension.lowercase(Locale.ROOT)
+                .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
+            val target = File(destination, asset.id + "." + extension).canonicalFile
+            require(target.parentFile == destination) { "Project asset destination is invalid" }
+            target.writeBytes(bytes)
+            extractedPaths[relative] = target.absolutePath
+        }
+        val layers = document.layers.map { layer ->
+            if (layer.assetPath.isBlank()) layer else {
+                val restored = extractedPaths[layer.assetPath]
+                requireNotNull(restored) { "Layer references an asset missing from the project archive" }
+                layer.copy(assetPath = restored)
+            }
+        }
+        return document.copy(layers = layers)
+    }
+
+    private fun validateEntryName(name: String): String {
+        require(name.isNotBlank() && !name.startsWith("/") && !name.contains('\\')) { "Unsafe project archive path" }
+        val parts = name.split('/')
+        require(parts.none { it.isBlank() || it == "." || it == ".." }) { "Unsafe project archive path" }
+        return parts.joinToString("/")
+    }
+
+    private fun readLimited(input: InputStream, limit: Long): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "Project archive entry is too large" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
+    private fun mimeType(extension: String): String = when (extension) {
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        "ttf" -> "font/ttf"
+        "otf" -> "font/otf"
+        else -> "application/octet-stream"
+    }
+}
