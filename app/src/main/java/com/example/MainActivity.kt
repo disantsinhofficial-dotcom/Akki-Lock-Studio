@@ -13,6 +13,8 @@ import androidx.lifecycle.lifecycleScope
 import com.example.data.AppDatabase
 import com.example.data.LayerModel
 import com.example.data.ProjectEntity
+import com.example.data.ProjectDocument
+import com.example.data.ProjectDocumentCodec
 import com.example.ui.ai.AiAssistantScreen
 import com.example.ui.dashboard.DashboardScreen
 import com.example.ui.editor.EditorScreen
@@ -59,10 +61,23 @@ class MainActivity : ComponentActivity() {
 
                     fun activateProject(project: ProjectEntity) {
                         currentProject = project
-                        currentLayers = try {
+                        val document = runCatching {
+                            ProjectDocumentCodec.decode(project.jsonDocument)
+                        }.getOrNull()
+                        currentLayers = document?.layers ?: runCatching {
                             layerAdapter.fromJson(project.jsonLayers) ?: emptyList()
-                        } catch (_: Exception) {
-                            emptyList()
+                        }.getOrDefault(emptyList())
+                        // Migrate older rows lazily without changing the wallpaper's legacy layer payload.
+                        if (document == null) {
+                            val migrated = ProjectDocumentCodec.encode(
+                                ProjectDocumentCodec.fromLegacyLayers(currentLayers)
+                            )
+                            lifecycleScope.launch {
+                                dao.updateProject(project.copy(
+                                    jsonDocument = migrated,
+                                    updatedAt = System.currentTimeMillis()
+                                ))
+                            }
                         }
                         getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
                             .edit()
@@ -77,12 +92,29 @@ class MainActivity : ComponentActivity() {
                         val proj = currentProject
                         if (proj != null) {
                             val json = layerAdapter.toJson(newLayers)
+                            val previousDocument = runCatching {
+                                ProjectDocumentCodec.decode(proj.jsonDocument)
+                            }.getOrElse {
+                                ProjectDocumentCodec.fromLegacyLayers(
+                                    runCatching { layerAdapter.fromJson(proj.jsonLayers) ?: emptyList() }
+                                        .getOrDefault(emptyList())
+                                )
+                            }
+                            val documentJson = ProjectDocumentCodec.encode(
+                                previousDocument.copy(layers = newLayers)
+                            )
+                            val updatedProject = proj.copy(
+                                jsonLayers = json,
+                                jsonDocument = documentJson,
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            currentProject = updatedProject
                             getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
                                 .edit()
                                 .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, json)
                                 .apply()
                             lifecycleScope.launch {
-                                dao.updateProject(proj.copy(jsonLayers = json, updatedAt = System.currentTimeMillis()))
+                                dao.updateProject(updatedProject)
                             }
                         }
                     }
@@ -93,8 +125,17 @@ class MainActivity : ComponentActivity() {
                             onNewProject = { name, type ->
                                 lifecycleScope.launch {
                                     val defaultLayer = LayerModel(id = "1", name = "Default Clock", type = com.example.data.LayerType.CLOCK)
-                                    val json = layerAdapter.toJson(listOf(defaultLayer))
-                                    val project = ProjectEntity(name = name, type = type, jsonLayers = json)
+                                    val initialLayers = listOf(defaultLayer)
+                                    val json = layerAdapter.toJson(initialLayers)
+                                    val documentJson = ProjectDocumentCodec.encode(
+                                        ProjectDocument(layers = initialLayers)
+                                    )
+                                    val project = ProjectEntity(
+                                        name = name,
+                                        type = type,
+                                        jsonLayers = json,
+                                        jsonDocument = documentJson
+                                    )
                                     val id = dao.insertProject(project)
                                     activateProject(project.copy(id = id))
                                 }
