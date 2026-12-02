@@ -1,5 +1,7 @@
 package com.example.wallpaper
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Movie
@@ -10,9 +12,11 @@ import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import android.view.MotionEvent
 import com.example.data.AnimationType
 import org.json.JSONArray
 import java.io.File
+import android.content.Intent
 import java.util.Locale
 
 /**
@@ -28,14 +32,17 @@ class AkkiWallpaperService : WallpaperService() {
         private var visible = false
         private var surfaceReady = false
         private var startedAt = 0L
-        private var gifMovie: Movie? = null
-        private var gifSource = ""
+        private val gifMovies = HashMap<String, Movie>()
+        private val gifStartTimes = HashMap<String, Long>()
+        private val staticBitmaps = HashMap<String, Bitmap>()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        init { setTouchEventsEnabled(true) }
         private val frame = object : Runnable {
             override fun run() {
                 if (!visible || !surfaceReady) return
                 drawProjectFrame()
-                if (gifMovie != null || hasAnimatedLayers()) {
+                if (hasAnimatedLayers()) {
                     handler.postDelayed(this, FRAME_INTERVAL_MS)
                 }
             }
@@ -62,7 +69,10 @@ class AkkiWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             surfaceReady = false
             handler.removeCallbacks(frame)
-            gifMovie = null
+            gifMovies.clear()
+            gifStartTimes.clear()
+            staticBitmaps.values.forEach { it.recycle() }
+            staticBitmaps.clear()
             super.onSurfaceDestroyed(holder)
         }
 
@@ -70,7 +80,10 @@ class AkkiWallpaperService : WallpaperService() {
             visible = false
             surfaceReady = false
             handler.removeCallbacks(frame)
-            gifMovie = null
+            gifMovies.clear()
+            gifStartTimes.clear()
+            staticBitmaps.values.forEach { it.recycle() }
+            staticBitmaps.clear()
             super.onDestroy()
         }
 
@@ -156,9 +169,7 @@ class AkkiWallpaperService : WallpaperService() {
                     val now = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
                     canvas.drawText(now, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
                 }
-                "IMAGE" -> {
-                    drawGif(canvas, layer.optString("assetPath", ""), animatedBounds)
-                }
+                "IMAGE" -> drawStaticImage(canvas, layer.optString("assetPath", ""), animatedBounds)
                 else -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.typeface = android.graphics.Typeface.create(
@@ -172,27 +183,22 @@ class AkkiWallpaperService : WallpaperService() {
             canvas.restoreToCount(save)
         }
 
+        private fun openAsset(source: String) = try {
+            val uri = Uri.parse(source)
+            if (uri.scheme == "content" || uri.scheme == "file") contentResolver.openInputStream(uri)
+            else File(source).takeIf { it.isFile }?.inputStream()
+        } catch (_: Exception) { null }
+
         private fun drawGif(canvas: Canvas, source: String, bounds: RectF) {
             if (source.isBlank()) return
-            if (source != gifSource) {
-                gifMovie = null
-                gifSource = source
-                try {
-                    val uri = Uri.parse(source)
-                    val stream = if (uri.scheme == "content" || uri.scheme == "file") {
-                        contentResolver.openInputStream(uri)
-                    } else {
-                        File(source).takeIf { it.exists() }?.inputStream()
-                    }
-                    stream?.use { gifMovie = Movie.decodeStream(it) }
-                    startedAt = android.os.SystemClock.uptimeMillis()
-                } catch (_: Exception) {
-                    gifMovie = null
-                }
+            val movie = gifMovies[source] ?: run {
+                val decoded = openAsset(source)?.use { Movie.decodeStream(it) } ?: return
+                gifMovies[source] = decoded
+                gifStartTimes[source] = android.os.SystemClock.uptimeMillis()
+                decoded
             }
-            val movie = gifMovie ?: return
             val duration = movie.duration().takeIf { it > 0 } ?: 1000
-            val elapsed = (android.os.SystemClock.uptimeMillis() - startedAt).toInt()
+            val elapsed = (android.os.SystemClock.uptimeMillis() - (gifStartTimes[source] ?: startedAt)).toInt()
             movie.setTime(elapsed % duration)
             val save = canvas.save()
             canvas.clipRect(bounds)
@@ -200,6 +206,55 @@ class AkkiWallpaperService : WallpaperService() {
             canvas.scale(bounds.width() / movie.width().coerceAtLeast(1), bounds.height() / movie.height().coerceAtLeast(1))
             movie.draw(canvas, 0f, 0f, paint)
             canvas.restoreToCount(save)
+        }
+
+        private fun drawStaticImage(canvas: Canvas, source: String, bounds: RectF) {
+            if (source.isBlank()) return
+            val bitmap = staticBitmaps[source] ?: run {
+                val decoded = openAsset(source)?.use { BitmapFactory.decodeStream(it) } ?: return
+                staticBitmaps[source] = decoded
+                decoded
+            }
+            canvas.drawBitmap(bitmap, null, bounds, paint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent) {
+            super.onTouchEvent(event)
+            if (event.action != MotionEvent.ACTION_UP) return
+            val layers = projectLayers()
+            for (i in layers.length() - 1 downTo 0) {
+                val layer = layers.optJSONObject(i) ?: continue
+                if (layer.optBoolean("isHidden", false) || layer.optBoolean("isLocked", false)) continue
+                val x = layer.optDouble("x", 100.0).toFloat()
+                val y = layer.optDouble("y", 100.0).toFloat()
+                val w = layer.optDouble("width", 200.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
+                val h = layer.optDouble("height", 100.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
+                if (event.x < x || event.x > x + w || event.y < y || event.y > y + h) continue
+                when (layer.optString("touchAction", "NONE")) {
+                    "OPEN_URL" -> runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(layer.optString("touchValue"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                    }
+                    "OPEN_APP" -> runCatching {
+                        packageManager.getLaunchIntentForPackage(layer.optString("touchValue"))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { startActivity(it) }
+                    }
+                    "TOGGLE_VISIBILITY" -> {
+                        layer.put("isHidden", true)
+                        projectLayers().let { all ->
+                            val updated = JSONArray()
+                            for (j in 0 until all.length()) {
+                                val item = all.optJSONObject(j) ?: continue
+                                if (item.optString("id") == layer.optString("id")) item.put("isHidden", !item.optBoolean("isHidden", false))
+                                updated.put(item)
+                            }
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAYERS, updated.toString()).apply()
+                        }
+                        handler.removeCallbacks(frame)
+                        handler.post(frame)
+                    }
+                }
+                break
+            }
         }
 
         private fun parseColor(value: String): Int = try {
