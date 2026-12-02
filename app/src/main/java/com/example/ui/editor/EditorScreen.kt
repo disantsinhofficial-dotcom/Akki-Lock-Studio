@@ -304,9 +304,25 @@ fun EditorScreen(
                             }
                         }
                         EditorTab.GLOBALS -> {
-                            Text("GLOBALS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Text("Project variables and reusable values", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                            Text("Formula and variable bindings are a future engine task.", color = Color.Gray, fontSize = 10.sp)
+                            Text("GLOBALS & FORMULAS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            Text("Select a Progress object to expose a named numeric global. Other Progress objects can use its name in their formula.", color = Color.LightGray, fontSize = 10.sp)
+                            selected?.let { layer ->
+                                OutlinedTextField(
+                                    value = layer.globalName,
+                                    onValueChange = { onUpdateLayer(layer.copy(globalName = it.filter { ch -> ch.isLetterOrDigit() || ch == '_' })) },
+                                    label = { Text("Global name (e.g. battery)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = layer.formula,
+                                    onValueChange = { onUpdateLayer(layer.copy(formula = it)) },
+                                    label = { Text("Progress formula (e.g. battery / 2)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Text("This object's progress value is available under its global name. Formula evaluation supports +, -, *, /, %, and parentheses.", color = Color.Gray, fontSize = 9.sp)
+                            } ?: Text("Select a Progress object to configure its global name or formula.", color = Color.Gray, fontSize = 10.sp)
                         }
                         EditorTab.ANIMATIONS -> {
                             Text("ANIMATIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
