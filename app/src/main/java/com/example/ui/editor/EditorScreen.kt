@@ -19,6 +19,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Movie
+import android.view.View
+import android.content.Context
+import android.graphics.Canvas
+import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
 import java.io.File
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
@@ -181,10 +187,14 @@ fun EditorScreen(
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                         }
+                                        LayerType.IMAGE -> AsyncImage(model = File(layer.assetPath), contentDescription = layer.name, modifier = Modifier.fillMaxSize())
+                                        LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath) }, update = { it.setSource(layer.assetPath) }, modifier = Modifier.fillMaxSize())
+                                        LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
+                                        LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.WEATHER -> Text("Weather widget", color = Color.White, fontSize = 13.sp)
                                         LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
                                         LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
-                                        else -> if (layer.type != LayerType.SHAPE_RECT && layer.type != LayerType.SHAPE_CIRCLE) Text(layer.name, color = Color.White, fontSize = 12.sp)
+                                        else -> Text(layer.name, color = Color.White, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -414,3 +424,27 @@ fun EditorScreen(
 }
 
 private fun layerColor(hex: String): Color = try { Color(android.graphics.Color.parseColor(hex)) } catch (_: Exception) { Color(0xFFE6E6E6) }
+
+private class GifPreviewView(context: Context, private var source: String) : View(context) {
+    private var movie: Movie? = decode(source)
+    private var startedAt = android.os.SystemClock.uptimeMillis()
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+
+    fun setSource(path: String) {
+        if (path != source) { source = path; movie = decode(path); startedAt = android.os.SystemClock.uptimeMillis(); invalidate() }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val current = movie ?: return
+        val duration = current.duration().takeIf { it > 0 } ?: 1000
+        current.setTime(((android.os.SystemClock.uptimeMillis() - startedAt) % duration).toInt())
+        val save = canvas.save()
+        val scale = minOf(width.toFloat() / current.width().coerceAtLeast(1), height.toFloat() / current.height().coerceAtLeast(1))
+        canvas.translate((width - current.width() * scale) / 2f, (height - current.height() * scale) / 2f)
+        canvas.scale(scale, scale); current.draw(canvas, 0f, 0f, paint); canvas.restoreToCount(save)
+        postInvalidateDelayed(33L)
+    }
+
+    private fun decode(path: String): Movie? = runCatching { File(path).inputStream().use { Movie.decodeStream(it) } }.getOrNull()
+}
