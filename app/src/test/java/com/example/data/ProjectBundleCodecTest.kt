@@ -6,14 +6,15 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class ProjectBundleCodecTest {
     @Test
     fun exportsAndRestoresImageAndGifAssetsWithLayers() {
-        val root = createTempDir(prefix = "akki-bundle-source")
-        val destination = createTempDir(prefix = "akki-bundle-import")
+        val root = Files.createTempDirectory("akki-bundle-source").toFile()
+        val destination = Files.createTempDirectory("akki-bundle-import").toFile()
         try {
             val image = File(root, "wallpaper.png").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
             val gif = File(root, "motion.gif").apply { writeBytes(byteArrayOf(5, 6, 7, 8)) }
@@ -49,7 +50,7 @@ class ProjectBundleCodecTest {
             zip.write("unsafe".toByteArray())
             zip.closeEntry()
         }
-        val destination = createTempDir(prefix = "akki-bundle-unsafe")
+        val destination = Files.createTempDirectory("akki-bundle-unsafe").toFile()
         try {
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
                 ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
@@ -67,7 +68,7 @@ class ProjectBundleCodecTest {
             zip.write(byteArrayOf(1))
             zip.closeEntry()
         }
-        val destination = createTempDir(prefix = "akki-bundle-manifest")
+        val destination = Files.createTempDirectory("akki-bundle-manifest").toFile()
         try {
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
                 ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
