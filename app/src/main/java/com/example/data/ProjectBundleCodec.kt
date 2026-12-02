@@ -22,6 +22,7 @@ object ProjectBundleCodec {
         val root = appFilesDirectory.canonicalFile
         val bundleAssets = linkedMapOf<String, ByteArray>()
         val assetRecords = mutableListOf<ProjectAsset>()
+        var totalAssetBytes = 0L
         val rewrittenLayers = document.layers.map { layer ->
             if (layer.assetPath.isBlank()) return@map layer
             val source = File(layer.assetPath).canonicalFile
@@ -32,7 +33,13 @@ object ProjectBundleCodec {
             val extension = source.extension.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
             val relativePath = ASSET_PREFIX + assetId + "." + extension
             if (!bundleAssets.containsKey(relativePath)) {
-                bundleAssets[relativePath] = source.readBytes()
+                val sourceLength = source.length()
+                require(sourceLength <= MAX_ENTRY_BYTES) { "Project asset is too large: ${source.name}" }
+                totalAssetBytes += sourceLength
+                require(totalAssetBytes <= MAX_TOTAL_BYTES) { "Project assets exceed the project archive size limit" }
+                val bytes = source.readBytes()
+                require(bytes.size.toLong() == sourceLength) { "Project asset changed while being exported: ${source.name}" }
+                bundleAssets[relativePath] = bytes
                 assetRecords += ProjectAsset(
                     id = assetId,
                     displayName = source.name,
@@ -66,9 +73,12 @@ object ProjectBundleCodec {
                 val entry = zip.nextEntry ?: break
                 count++
                 require(count <= MAX_ENTRIES) { "Project archive contains too many entries" }
+                val rawName = if (entry.isDirectory) entry.name.removeSuffix("/") else entry.name
+                val name = validateEntryName(rawName)
+                require(name == MANIFEST || name == "assets" || name.startsWith(ASSET_PREFIX)) {
+                    "Unexpected project archive entry"
+                }
                 if (!entry.isDirectory) {
-                    val name = validateEntryName(entry.name)
-                    require(name == MANIFEST || name.startsWith(ASSET_PREFIX)) { "Unexpected project archive entry" }
                     require(!entries.containsKey(name)) { "Duplicate project archive entry" }
                     val bytes = readLimited(zip, MAX_ENTRY_BYTES)
                     totalBytes += bytes.size
