@@ -38,6 +38,7 @@ class AkkiWallpaperService : WallpaperService() {
         private val gifMovies = HashMap<String, Movie>()
         private val gifStartTimes = HashMap<String, Long>()
         private val staticBitmaps = HashMap<String, Bitmap>()
+        private var currentGifLayer: org.json.JSONObject? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
         init { setTouchEventsEnabled(true) }
@@ -184,7 +185,11 @@ class AkkiWallpaperService : WallpaperService() {
             paint.style = Paint.Style.FILL
 
             when (type) {
-                "GIF" -> drawGif(canvas, layer.optString("assetPath", ""), animatedBounds)
+                "GIF" -> {
+                    currentGifLayer = layer
+                    drawGif(canvas, layer.optString("assetPath", ""), animatedBounds)
+                    currentGifLayer = null
+                }
                 "SHAPE_RECT" -> canvas.drawRect(animatedBounds, paint)
                 "SHAPE_CIRCLE" -> canvas.drawOval(animatedBounds, paint)
                 "CLOCK" -> {
@@ -222,8 +227,11 @@ class AkkiWallpaperService : WallpaperService() {
                 decoded
             }
             val duration = movie.duration().takeIf { it > 0 } ?: 1000
-            val elapsed = (android.os.SystemClock.uptimeMillis() - (gifStartTimes[source] ?: startedAt)).toInt()
-            movie.setTime(elapsed % duration)
+            val layer = currentGifLayer
+            val delay = layer?.optLong("animationDelay", 0L)?.coerceAtLeast(0L) ?: 0L
+            val elapsed = (android.os.SystemClock.uptimeMillis() - (gifStartTimes[source] ?: startedAt) - delay).coerceAtLeast(0L).toInt()
+            val shouldLoop = layer?.optBoolean("animationLoop", true) ?: true
+            movie.setTime(if (shouldLoop) elapsed % duration else elapsed.coerceAtMost(duration))
             val save = canvas.save()
             canvas.clipRect(bounds)
             canvas.translate(bounds.left, bounds.top)
@@ -246,6 +254,13 @@ class AkkiWallpaperService : WallpaperService() {
             super.onTouchEvent(event)
             if (event.action != MotionEvent.ACTION_UP) return
             val layers = projectLayers()
+            val surfaceW = surfaceWidth.toFloat().coerceAtLeast(1f)
+            val surfaceH = surfaceHeight.toFloat().coerceAtLeast(1f)
+            val scale = minOf(surfaceW / DESIGN_WIDTH, surfaceH / DESIGN_HEIGHT)
+            val offsetX = (surfaceW - DESIGN_WIDTH * scale) / 2f
+            val offsetY = (surfaceH - DESIGN_HEIGHT * scale) / 2f
+            val designX = (event.x - offsetX) / scale
+            val designY = (event.y - offsetY) / scale
             for (i in layers.length() - 1 downTo 0) {
                 val layer = layers.optJSONObject(i) ?: continue
                 if (layer.optBoolean("isHidden", false) || layer.optBoolean("isLocked", false)) continue
@@ -253,7 +268,7 @@ class AkkiWallpaperService : WallpaperService() {
                 val y = layer.optDouble("y", 100.0).toFloat()
                 val w = layer.optDouble("width", 200.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
                 val h = layer.optDouble("height", 100.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
-                if (event.x < x || event.x > x + w || event.y < y || event.y > y + h) continue
+                if (designX < x || designX > x + w || designY < y || designY > y + h) continue
                 when (layer.optString("touchAction", "NONE")) {
                     "OPEN_URL" -> runCatching {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(layer.optString("touchValue"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
