@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Movie
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +33,8 @@ class AkkiWallpaperService : WallpaperService() {
         private var visible = false
         private var surfaceReady = false
         private var startedAt = 0L
+        private var surfaceWidth = 0
+        private var surfaceHeight = 0
         private val gifMovies = HashMap<String, Movie>()
         private val gifStartTimes = HashMap<String, Long>()
         private val staticBitmaps = HashMap<String, Bitmap>()
@@ -52,7 +55,7 @@ class AkkiWallpaperService : WallpaperService() {
             visible = isVisible
             handler.removeCallbacks(frame)
             if (visible) {
-                startedAt = android.os.SystemClock.uptimeMillis()
+                if (startedAt == 0L) startedAt = android.os.SystemClock.uptimeMillis()
                 handler.post(frame)
             }
         }
@@ -60,6 +63,8 @@ class AkkiWallpaperService : WallpaperService() {
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
             surfaceReady = true
+            surfaceWidth = width
+            surfaceHeight = height
             if (visible) {
                 handler.removeCallbacks(frame)
                 handler.post(frame)
@@ -68,6 +73,8 @@ class AkkiWallpaperService : WallpaperService() {
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             surfaceReady = false
+            surfaceWidth = 0
+            surfaceHeight = 0
             handler.removeCallbacks(frame)
             gifMovies.clear()
             gifStartTimes.clear()
@@ -120,11 +127,22 @@ class AkkiWallpaperService : WallpaperService() {
                         canvas.drawColor(prefs.getInt("background_color", Color.BLACK))
                     }
                     val layers = projectLayers()
+                    val save = canvas.save()
+                    // Editor coordinates use a 320x640 design space. Scale uniformly to the
+                    // actual wallpaper surface while preserving aspect ratio and centering it.
+                    val sx = width / DESIGN_WIDTH
+                    val sy = height / DESIGN_HEIGHT
+                    val designScale = minOf(sx, sy)
+                    val dx = (width - DESIGN_WIDTH * designScale) / 2f
+                    val dy = (height - DESIGN_HEIGHT * designScale) / 2f
+                    canvas.translate(dx, dy)
+                    canvas.scale(designScale, designScale)
                     for (i in 0 until layers.length()) {
                         val layer = layers.optJSONObject(i) ?: continue
                         if (layer.optBoolean("isHidden", false)) continue
-                        drawLayer(canvas, layer, width, height)
+                        drawLayer(canvas, layer, DESIGN_WIDTH, DESIGN_HEIGHT)
                     }
+                    canvas.restoreToCount(save)
                 }
             } catch (_: Exception) {
                 // Surface can be recreated by the system while the device sleeps.
@@ -273,5 +291,7 @@ class AkkiWallpaperService : WallpaperService() {
         const val PREFS = "akki_wallpaper_project"
         const val KEY_LAYERS = "active_layers_json"
         private const val FRAME_INTERVAL_MS = 33L
+        private const val DESIGN_WIDTH = 320f
+        private const val DESIGN_HEIGHT = 640f
     }
 }
