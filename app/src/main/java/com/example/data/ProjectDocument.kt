@@ -1,0 +1,85 @@
+package com.example.data
+
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+
+/**
+ * Versioned, portable project format. The Room row remains the lightweight project index;
+ * this document is the canonical payload for layers, imported assets, globals and editor state.
+ */
+data class ProjectDocument(
+    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    val layers: List<LayerModel> = emptyList(),
+    val assets: List<ProjectAsset> = emptyList(),
+    val globals: List<ProjectGlobal> = emptyList(),
+    val canvas: ProjectCanvas = ProjectCanvas()
+) {
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 1
+    }
+}
+
+data class ProjectAsset(
+    val id: String,
+    val displayName: String,
+    val relativePath: String,
+    val mimeType: String = "application/octet-stream",
+    val isAnimated: Boolean = false
+)
+
+data class ProjectGlobal(
+    val name: String,
+    val value: String = "",
+    val formula: String = ""
+)
+
+data class ProjectCanvas(
+    val width: Int = 1080,
+    val height: Int = 1920,
+    val backgroundColor: String = "#FF000000"
+)
+
+/** Centralized JSON codec with safe legacy-layer migration helpers. */
+object ProjectDocumentCodec {
+    private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
+    private val adapter = moshi.adapter(ProjectDocument::class.java)
+
+    fun encode(document: ProjectDocument): String {
+        require(document.schemaVersion in 1..ProjectDocument.CURRENT_SCHEMA_VERSION) {
+            "Unsupported project schema version: ${document.schemaVersion}"
+        }
+        validate(document)
+        return adapter.toJson(document)
+    }
+
+    fun decode(json: String): ProjectDocument {
+        val document = requireNotNull(adapter.fromJson(json)) { "Project document is empty" }
+        require(document.schemaVersion in 1..ProjectDocument.CURRENT_SCHEMA_VERSION) {
+            "Unsupported project schema version: ${document.schemaVersion}"
+        }
+        validate(document)
+        return document
+    }
+
+    fun fromLegacyLayers(layers: List<LayerModel>): ProjectDocument =
+        ProjectDocument(layers = layers)
+
+    private fun validate(document: ProjectDocument) {
+        require(document.canvas.width > 0 && document.canvas.height > 0) {
+            "Canvas dimensions must be positive"
+        }
+        require(document.layers.map { it.id }.distinct().size == document.layers.size) {
+            "Layer IDs must be unique"
+        }
+        require(document.assets.map { it.id }.distinct().size == document.assets.size) {
+            "Asset IDs must be unique"
+        }
+        require(document.globals.map { it.name }.distinct().size == document.globals.size) {
+            "Global names must be unique"
+        }
+        require(document.assets.none { it.relativePath.startsWith("/") || it.relativePath.split('/').any { part -> part == ".." } }) {
+            "Asset paths must stay inside the project bundle"
+        }
+    }
+}
