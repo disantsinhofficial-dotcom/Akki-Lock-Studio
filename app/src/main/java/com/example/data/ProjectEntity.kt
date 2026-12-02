@@ -39,7 +39,37 @@ data class LayerModel(
     val touchValue: String = "",
     val groupId: String = "",
     val animationLoop: Boolean = true,
-    val animationDelay: Long = 0L
+    val animationDelay: Long = 0L,
+    val textAlign: String = "LEFT",
+    val gravity: String = "CENTER",
+    val fontStyle: String = "NORMAL",
+    val gradientStart: String = "",
+    val gradientEnd: String = "",
+    val borderColor: String = "#00000000",
+    val borderWidth: Float = 0f,
+    val cornerRadius: Float = 0f,
+    val shadowColor: String = "#00000000",
+    val shadowRadius: Float = 0f,
+    val shadowDx: Float = 0f,
+    val shadowDy: Float = 0f,
+    val padding: Float = 0f,
+    val progressValue: Float = 65f,
+    val progressMax: Float = 100f,
+    val progressColor: String = "#FFBDBDBD",
+    val groupOrientation: String = "VERTICAL",
+    val groupSpacing: Float = 8f,
+    val animationReverse: Boolean = false,
+    val animationTrigger: String = "ALWAYS",
+    val keyframes: List<AnimationKeyframe> = emptyList(),
+    val globalName: String = "",
+    val formula: String = ""
+)
+
+data class AnimationKeyframe(
+    val timeMs: Long,
+    val property: String,
+    val value: Float,
+    val easing: String = "LINEAR"
 )
 
 enum class LayerType {
