@@ -71,6 +71,7 @@ fun EditorScreen(
     var zoom by remember { mutableFloatStateOf(1f) }
     var background by remember { mutableStateOf(Color(0xFF303030)) }
     var showProperties by remember { mutableStateOf(false) }
+    var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var backgroundAssetPath by remember { mutableStateOf("") }
     val context = LocalContext.current
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
@@ -176,7 +177,12 @@ fun EditorScreen(
                                             detectDragGestures { change, drag ->
                                                 change.consume()
                                                 selectedId = layer.id
-                                                if (!layer.isLocked) onUpdateLayer(layer.copy(x = (layer.x + drag.x).coerceIn(0f, 300f), y = (layer.y + drag.y).coerceIn(0f, 620f)))
+                                                if (!layer.isLocked) {
+                                                    val dx = drag.x
+                                                    val dy = drag.y
+                                                    val moving = if (layer.groupId.isBlank()) listOf(layer) else layers.filter { it.groupId == layer.groupId && !it.isLocked }
+                                                    moving.forEach { member -> onUpdateLayer(member.copy(x = (member.x + dx).coerceIn(0f, 300f), y = (member.y + dy).coerceIn(0f, 620f))) }
+                                                }
                                             }
                                         },
                                     contentAlignment = Alignment.Center
@@ -210,6 +216,17 @@ fun EditorScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("ITEMS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 Text(layers.size.toString() + " objects", color = Color.Gray, fontSize = 10.sp)
+                                IconButton(onClick = {
+                                    if (groupSelection.size > 1) {
+                                        val group = "group_" + System.nanoTime()
+                                        layers.filter { it.id in groupSelection }.forEach { onUpdateLayer(it.copy(groupId = group)) }
+                                        groupSelection = emptySet()
+                                    }
+                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.GroupAdd, "Group selected", tint = Color.White) }
+                                IconButton(onClick = {
+                                    layers.filter { it.id in groupSelection }.forEach { onUpdateLayer(it.copy(groupId = "")) }
+                                    groupSelection = emptySet()
+                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.GroupRemove, "Ungroup selected", tint = Color.White) }
                                 IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = Color(0xFFE6E6E6)) }
                                 IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.List, "Layers", tint = Color.White) }
                             }
@@ -218,6 +235,11 @@ fun EditorScreen(
                                     items(layers, key = { it.id }) { layer ->
                                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).background(if (layer.id == selectedId) Color(0xFF9A9A9A).copy(alpha = 0.2f) else Color(0xFF555555)).clickable { selectedId = layer.id }.padding(horizontal = 5.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.DragIndicator, null, tint = Color.Gray, modifier = Modifier.size(17.dp))
+                                            IconButton(onClick = {
+                                                groupSelection = if (layer.id in groupSelection) groupSelection - layer.id else groupSelection + layer.id
+                                            }, modifier = Modifier.size(25.dp)) {
+                                                Icon(if (layer.id in groupSelection) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, "Select for group", tint = Color.White, modifier = Modifier.size(14.dp))
+                                            }
                                             Text(layer.name, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                             IconButton(onClick = { onUpdateLayer(layer.copy(isHidden = !layer.isHidden)) }, modifier = Modifier.size(27.dp)) { Icon(if (layer.isHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Visibility", modifier = Modifier.size(15.dp)) }
                                             IconButton(onClick = { onUpdateLayer(layer.copy(isLocked = !layer.isLocked)) }, modifier = Modifier.size(27.dp)) { Icon(if (layer.isLocked) Icons.Default.Lock else Icons.Default.LockOpen, "Lock", modifier = Modifier.size(15.dp)) }
