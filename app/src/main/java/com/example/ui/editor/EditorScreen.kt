@@ -165,13 +165,8 @@ fun EditorScreen(
                                         .background(if (layer.type == LayerType.SHAPE_RECT || layer.type == LayerType.SHAPE_CIRCLE) layerColor(layer.colorHex) else Color.Transparent, RoundedCornerShape(if (layer.type == LayerType.SHAPE_CIRCLE) 100.dp else 6.dp))
                                         .then(if (isSelected) Modifier.border(1.5.dp, Color(0xFFE6E6E6), RoundedCornerShape(6.dp)) else Modifier)
                                          .clickable {
+                                            // In edit mode taps select objects; configured actions run only on the applied wallpaper.
                                             selectedId = layer.id
-                                            when (layer.touchAction) {
-                                                TouchAction.OPEN_URL -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(layer.touchValue))) }
-                                                TouchAction.OPEN_APP -> runCatching { context.packageManager.getLaunchIntentForPackage(layer.touchValue)?.let { context.startActivity(it) } }
-                                                TouchAction.TOGGLE_VISIBILITY -> onUpdateLayer(layer.copy(isHidden = !layer.isHidden))
-                                                else -> Unit
-                                            }
                                         }
                                         .pointerInput(layer.id, layer.x, layer.y, layer.isLocked) {
                                             detectDragGestures { change, drag ->
