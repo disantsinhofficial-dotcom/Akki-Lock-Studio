@@ -30,6 +30,8 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import com.example.data.TouchAction
+import com.example.data.AnimationKeyframe
+import com.example.data.ProjectRuntime
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -193,6 +195,10 @@ fun EditorScreen(
                                         LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath) }, update = { it.setSource(layer.assetPath) }, modifier = Modifier.fillMaxSize())
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
+                                        LayerType.PROGRESS -> Box(Modifier.fillMaxSize().background(Color(0xFF777777), RoundedCornerShape(100.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth((layer.progressValue / layer.progressMax.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))) }
+                                        LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
+                                        LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
+                                        LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
                                         LayerType.WEATHER -> Text("Weather widget", color = Color.White, fontSize = 13.sp)
                                         LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
                                         LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
@@ -374,12 +380,12 @@ fun EditorScreen(
             Triple("Text", "This item allows you to enter any text, choose examples or create your own string using available functions", LayerType.TEXT),
             Triple("Shape", "Create a rectangle, a circle etc and fill them with colors, gradients and more", LayerType.SHAPE_RECT),
             Triple("Image", "A simple object holding a static picture", LayerType.IMAGE),
-            Triple("Icon", "Scalable, vector based icons from different packs", LayerType.IMAGE),
-            Triple("Progress", "Create progress bars with different styles, shapes and colors", LayerType.SHAPE_RECT),
+            Triple("Icon", "Scalable vector icon object", LayerType.ICON),
+            Triple("Progress", "Progress bar with adjustable value", LayerType.PROGRESS),
             Triple("Morphing Text", "Single line text with transformations like curving and flipping", LayerType.TEXT),
             Triple("Series", "Customizable series for dates, time, battery and more with multiple style configurations", LayerType.TEXT),
-            Triple("Overlap Group", "A container for other objects that supports transformations and allows item grouping and gravity", LayerType.TEXT),
-            Triple("Stack Group", "A container for other objects that allows items to be stacked horizontally and vertically", LayerType.TEXT),
+            Triple("Overlap Group", "Group container for selected objects", LayerType.GROUP_OVERLAP),
+            Triple("Stack Group", "Horizontal or vertical stack container", LayerType.GROUP_STACK),
             Triple("Animated Image", "A simple object holding an animated picture (eg GIFs)", LayerType.GIF)
         )
         val left = options.filterIndexed { index, _ -> index % 2 == 0 }
