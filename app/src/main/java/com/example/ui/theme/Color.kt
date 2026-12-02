@@ -2,11 +2,11 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val NeonCyan = Color(0xFF00F0FF)
-val NeonPurple = Color(0xFFBD00FF)
-val NeonPink = Color(0xFFFF007F)
-val DarkBackground = Color(0xFF0A0B10)
-val DarkSurface = Color(0xFF13151F)
-val DarkSurfaceVariant = Color(0xFF1E2235)
+val NeonCyan = Color(0xFFBDBDBD)
+val NeonPurple = Color(0xFF9E9E9E)
+val NeonPink = Color(0xFF757575)
+val DarkBackground = Color(0xFF303030)
+val DarkSurface = Color(0xFF424242)
+val DarkSurfaceVariant = Color(0xFF555555)
 val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFF94A3B8)
+val TextSecondary = Color(0xFFBDBDBD)
