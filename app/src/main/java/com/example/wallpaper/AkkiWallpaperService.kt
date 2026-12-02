@@ -226,6 +226,7 @@ class AkkiWallpaperService : WallpaperService() {
             paint.alpha = (animatedAlpha.coerceIn(0f, 1f) * 255f * animation.alpha).toInt().coerceIn(0, 255)
             paint.color = color
             paint.style = Paint.Style.FILL
+            val globals = projectGlobals(projectLayers())
 
             when (type) {
                 "GIF" -> {
