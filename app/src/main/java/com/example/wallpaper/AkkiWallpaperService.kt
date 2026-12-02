@@ -207,6 +207,15 @@ class AkkiWallpaperService : WallpaperService() {
                     val now = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
                     canvas.drawText(now, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
                 }
+                "BATTERY" -> {
+                    val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val scaleValue = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                    val percent = if (level >= 0 && scaleValue > 0) level * 100 / scaleValue else 0
+                    paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
+                    paint.textAlign = Paint.Align.LEFT
+                    canvas.drawText(percent.toString() + "%", animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                }
                 "IMAGE" -> drawStaticImage(canvas, layer.optString("assetPath", ""), animatedBounds)
                 else -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
