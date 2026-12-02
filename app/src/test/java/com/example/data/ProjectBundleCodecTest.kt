@@ -77,4 +77,24 @@ class ProjectBundleCodecTest {
             destination.deleteRecursively()
         }
     }
+    @Test
+    fun rejectsUnsafeDirectoryEntries() {
+        val archive = ByteArrayOutputStream()
+        ZipOutputStream(archive).use { zip ->
+            zip.putNextEntry(ZipEntry("../outside/"))
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("project.json"))
+            zip.write(ProjectDocumentCodec.encode(ProjectDocument()).toByteArray())
+            zip.closeEntry()
+        }
+        val destination = Files.createTempDirectory("akki-bundle-directory").toFile()
+        try {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
+            }
+        } finally {
+            destination.deleteRecursively()
+        }
+    }
+
 }
