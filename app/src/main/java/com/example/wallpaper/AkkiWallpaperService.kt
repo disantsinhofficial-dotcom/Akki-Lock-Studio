@@ -46,8 +46,9 @@ class AkkiWallpaperService : WallpaperService() {
             override fun run() {
                 if (!visible || !surfaceReady) return
                 drawProjectFrame()
-                if (hasAnimatedLayers()) {
-                    handler.postDelayed(this, FRAME_INTERVAL_MS)
+                when {
+                    hasAnimatedLayers() -> handler.postDelayed(this, FRAME_INTERVAL_MS)
+                    hasClockLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
                 }
             }
         }
@@ -112,6 +113,14 @@ class AkkiWallpaperService : WallpaperService() {
             return false
         }
 
+        private fun hasClockLayers(): Boolean {
+            val layers = projectLayers()
+            for (i in 0 until layers.length()) {
+                val layer = layers.optJSONObject(i) ?: continue
+                if (!layer.optBoolean("isHidden", false) && layer.optString("type") == "CLOCK") return true
+            }
+            return false
+        }
         private fun drawProjectFrame() {
             val holder = surfaceHolder
             var canvas: Canvas? = null
@@ -306,6 +315,7 @@ class AkkiWallpaperService : WallpaperService() {
         const val PREFS = "akki_wallpaper_project"
         const val KEY_LAYERS = "active_layers_json"
         private const val FRAME_INTERVAL_MS = 33L
+        private const val CLOCK_INTERVAL_MS = 1000L
         private const val DESIGN_WIDTH = 320f
         private const val DESIGN_HEIGHT = 640f
     }
