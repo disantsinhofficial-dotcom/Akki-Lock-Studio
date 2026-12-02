@@ -65,7 +65,18 @@ fun EditorScreen(
     var zoom by remember { mutableFloatStateOf(1f) }
     var background by remember { mutableStateOf(Color(0xFF303030)) }
     var showProperties by remember { mutableStateOf(false) }
+    var backgroundAssetPath by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
+    val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val dir = File(context.filesDir, "project_assets").apply { mkdirs() }
+            val target = File(dir, "background_" + System.currentTimeMillis() + ".img")
+            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            backgroundAssetPath = target.absolutePath
+            wallpaperPrefs.edit().putString("background_asset", backgroundAssetPath).apply()
+        }
+    }
     val assetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
             val mime = context.contentResolver.getType(uri) ?: "image/*"
@@ -220,10 +231,17 @@ fun EditorScreen(
                             Text("BACKGROUND", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
                                 listOf(Color(0xFF10131D), Color(0xFF424242), Color(0xFF505050), Color(0xFF202020), Color.Black).forEach { swatch ->
-                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(swatch).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).clickable { background = swatch })
+                                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(swatch).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).clickable {
+                                        background = swatch
+                                        wallpaperPrefs.edit().putInt("background_color", swatch.value.toLong().toInt()).remove("background_asset").apply()
+                                    })
                                 }
                             }
-                            Text("Preview background color selector. Image/video asset backgrounds need the asset picker integration.", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(onClick = { backgroundPicker.launch(arrayOf("image/*")) }) { Icon(Icons.Default.Image, null); Spacer(Modifier.width(6.dp)); Text("Background image") }
+                                Text(if (backgroundAssetPath.isBlank()) "No image" else "Image selected", color = Color.LightGray, fontSize = 10.sp)
+                            }
+                            Text("Background choice is saved for the active live wallpaper.", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
                         }
                         EditorTab.TOUCH -> {
                             Text("TOUCH ACTIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
