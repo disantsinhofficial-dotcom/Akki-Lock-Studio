@@ -48,7 +48,7 @@ class AkkiWallpaperService : WallpaperService() {
                 drawProjectFrame()
                 when {
                     hasAnimatedLayers() -> handler.postDelayed(this, FRAME_INTERVAL_MS)
-                    hasClockLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
+                    hasClockLayers() || hasBatteryLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
                 }
             }
         }
@@ -121,6 +121,15 @@ class AkkiWallpaperService : WallpaperService() {
             }
             return false
         }
+        private fun hasBatteryLayers(): Boolean {
+            val layers = projectLayers()
+            for (i in 0 until layers.length()) {
+                val layer = layers.optJSONObject(i) ?: continue
+                if (!layer.optBoolean("isHidden", false) && layer.optString("type") == "BATTERY") return true
+            }
+            return false
+        }
+
         private fun drawProjectFrame() {
             val holder = surfaceHolder
             var canvas: Canvas? = null
@@ -216,7 +225,35 @@ class AkkiWallpaperService : WallpaperService() {
                     paint.textAlign = Paint.Align.LEFT
                     canvas.drawText(percent.toString() + "%", animatedBounds.left, animatedBounds.top + paint.textSize, paint)
                 }
+                "PROGRESS" -> {
+                    val maxValue = layer.optDouble("progressMax", 100.0).toFloat().coerceAtLeast(0.001f)
+                    val value = layer.optDouble("progressValue", 0.0).toFloat().coerceIn(0f, maxValue)
+                    val progressColor = parseColor(layer.optString("progressColor", layer.optString("colorHex", "#FFBDBDBD")))
+                    val trackColor = parseColor(layer.optString("borderColor", "#55333333"))
+                    val stroke = layer.optDouble("borderWidth", 6.0).toFloat().coerceAtLeast(1f)
+                    val centerY = animatedBounds.centerY()
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = stroke
+                    paint.strokeCap = Paint.Cap.ROUND
+                    paint.color = trackColor
+                    canvas.drawLine(animatedBounds.left, centerY, animatedBounds.right, centerY, paint)
+                    paint.color = progressColor
+                    canvas.drawLine(animatedBounds.left, centerY,
+                        animatedBounds.left + animatedBounds.width() * (value / maxValue), centerY, paint)
+                    paint.style = Paint.Style.FILL
+                }
+                "ICON" -> {
+                    paint.textSize = layer.optDouble("fontSize", 32.0).toFloat()
+                    paint.textAlign = Paint.Align.CENTER
+                    val glyph = layer.optString("textContent", layer.optString("name", "★"))
+                    canvas.drawText(glyph, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint)
+                    paint.textAlign = Paint.Align.LEFT
+                }
                 "IMAGE" -> drawStaticImage(canvas, layer.optString("assetPath", ""), animatedBounds)
+                "GROUP_OVERLAP", "GROUP_STACK" -> {
+                    // Group container layers are layout metadata; child layers remain separate
+                    // entries and are rendered in their normal z-order.
+                }
                 else -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.typeface = android.graphics.Typeface.create(
