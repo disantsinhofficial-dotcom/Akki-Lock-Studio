@@ -15,6 +15,7 @@ import com.example.data.LayerModel
 import com.example.data.ProjectEntity
 import com.example.data.ProjectDocument
 import com.example.data.ProjectDocumentCodec
+import com.example.data.ProjectGlobal
 import com.example.ui.ai.AiAssistantScreen
 import com.example.ui.dashboard.DashboardScreen
 import com.example.ui.editor.EditorScreen
@@ -88,6 +89,18 @@ class MainActivity : ComponentActivity() {
                             .apply()
                         selectedProjectId = project.id
                         currentScreen = "editor"
+                    }
+
+                    fun saveCurrentProjectGlobals(newGlobals: List<ProjectGlobal>) {
+                        val proj = currentProject ?: return
+                        val previousDocument = runCatching { ProjectDocumentCodec.decode(proj.jsonDocument) }
+                            .getOrElse { ProjectDocumentCodec.fromLegacyLayers(currentLayers) }
+                        val updated = proj.copy(
+                            jsonDocument = ProjectDocumentCodec.encode(previousDocument.copy(globals = newGlobals)),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        currentProject = updated
+                        lifecycleScope.launch { dao.updateProject(updated) }
                     }
 
                     fun saveCurrentProjectLayers(newLayers: List<LayerModel>) {
@@ -180,6 +193,8 @@ class MainActivity : ComponentActivity() {
                             onReplaceLayers = { imported ->
                                 saveCurrentProjectLayers(imported)
                             },
+                            globals = currentProject?.let { runCatching { ProjectDocumentCodec.decode(it.jsonDocument).globals }.getOrDefault(emptyList()) } ?: emptyList(),
+                            onUpdateGlobals = ::saveCurrentProjectGlobals,
                             onBack = { currentScreen = "dashboard" }
                         )
                         "motion" -> MotionStudioScreen(
