@@ -472,6 +472,17 @@ fun EditorScreen(
                 OutlinedTextField(value = selected.shadowColor, onValueChange = { onUpdateLayer(selected.copy(shadowColor = it)) }, label = { Text("Shadow color") })
                 OutlinedTextField(value = selected.shadowRadius.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(shadowRadius = v.coerceAtLeast(0f))) } }, label = { Text("Shadow blur radius") })
                 OutlinedTextField(value = selected.padding.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(padding = v.coerceAtLeast(0f))) } }, label = { Text("Padding") })
+                OutlinedTextField(value = selected.fontSize.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(fontSize = v.coerceIn(1f, 240f))) } }, label = { Text("Font size (sp)") })
+                OutlinedTextField(value = selected.blurRadius.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(blurRadius = v.coerceIn(0f, 100f))) } }, label = { Text("Blur radius") })
+                OutlinedTextField(value = selected.glowRadius.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(glowRadius = v.coerceIn(0f, 100f))) } }, label = { Text("Glow radius") })
+                OutlinedTextField(value = selected.shadowDx.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(shadowDx = v.coerceIn(-500f, 500f))) } }, label = { Text("Shadow X offset") })
+                OutlinedTextField(value = selected.shadowDy.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(shadowDy = v.coerceIn(-500f, 500f))) } }, label = { Text("Shadow Y offset") })
+                OutlinedTextField(value = selected.animationDelay.toString(), onValueChange = { it.toLongOrNull()?.let { v -> onUpdateLayer(selected.copy(animationDelay = v.coerceAtLeast(0L))) } }, label = { Text("Animation delay (ms)") })
+                OutlinedTextField(value = selected.animationTrigger, onValueChange = { onUpdateLayer(selected.copy(animationTrigger = it.uppercase())) }, label = { Text("Animation trigger (ALWAYS / TAP)") })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = selected.animationReverse, onCheckedChange = { onUpdateLayer(selected.copy(animationReverse = it)) })
+                    Text("Reverse animation", color = Color.White)
+                }
                 OutlinedTextField(value = selected.progressValue.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(progressValue = v.coerceIn(0f, selected.progressMax))) } }, label = { Text("Progress value") })
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
