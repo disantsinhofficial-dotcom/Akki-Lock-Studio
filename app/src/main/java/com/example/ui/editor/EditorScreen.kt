@@ -130,6 +130,7 @@ fun EditorScreen(
     var background by remember { mutableStateOf(Color(0xFF303030)) }
     var showProperties by remember { mutableStateOf(false) }
     var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var copiedLayers by remember { mutableStateOf<List<LayerModel>>(emptyList()) }
     var keyframeProperty by remember { mutableStateOf("alpha") }
     var animationPlayheadMs by remember { mutableLongStateOf(0L) }
     var selectedKeyframeTimeMs by remember { mutableStateOf<Long?>(null) }
@@ -162,6 +163,46 @@ fun EditorScreen(
     }
 
     val selected = layers.firstOrNull { it.id == selectedId }
+
+    fun duplicateSelection(source: List<LayerModel>) {
+        if (source.isEmpty()) return
+        val clones = source.mapIndexed { index, layer ->
+            layer.copy(
+                id = "copy_${System.nanoTime()}_${index}",
+                name = layer.name + " copy",
+                x = (layer.x + 18f).coerceAtMost((320f - layer.width).coerceAtLeast(0f)),
+                y = (layer.y + 18f).coerceAtMost((640f - layer.height).coerceAtLeast(0f)),
+                groupId = ""
+            )
+        }
+        onReplaceLayers(layers + clones)
+        groupSelection = clones.map { it.id }.toSet()
+        selectedId = clones.lastOrNull()?.id
+    }
+
+    fun distributeSelection(horizontal: Boolean) {
+        val targets = layers.filter { it.id in groupSelection }
+            .sortedBy { if (horizontal) it.x else it.y }
+        if (targets.size < 3) return
+        val first = targets.first()
+        val last = targets.last()
+        val start = if (horizontal) first.x + first.width else first.y + first.height
+        val end = if (horizontal) last.x else last.y
+        val totalSize = targets.drop(1).dropLast(1).sumOf { if (horizontal) it.width.toDouble() else it.height.toDouble() }.toFloat()
+        val gap = ((end - start - totalSize) / (targets.size - 1)).coerceAtLeast(0f)
+        var cursor = start + gap
+        val updated = layers.toMutableList()
+        targets.drop(1).dropLast(1).forEach { layer ->
+            if (!layer.isLocked) {
+                val index = updated.indexOfFirst { it.id == layer.id }
+                if (index >= 0) {
+                    updated[index] = if (horizontal) layer.copy(x = cursor) else layer.copy(y = cursor)
+                }
+            }
+            cursor += (if (horizontal) layer.width else layer.height) + gap
+        }
+        onReplaceLayers(updated)
+    }
 
     fun alignGroupSelection(mode: String) {
         val targets = layers.filter { it.id in groupSelection }
@@ -441,6 +482,36 @@ fun EditorScreen(
                                 }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.HorizontalDistribute, "Stack selected horizontally", tint = Color.White) }
                                 IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = Color(0xFFE6E6E6)) }
                                 IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.List, "Layers", tint = Color.White) }
+                            }
+                            if (groupSelection.size > 1) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("SELECTION", color = Color.Gray, fontSize = 9.sp)
+                                    TextButton(onClick = { copiedLayers = layers.filter { it.id in groupSelection } }) { Text("Copy", fontSize = 9.sp) }
+                                    TextButton(onClick = { duplicateSelection(layers.filter { it.id in groupSelection }) }) { Text("Duplicate", fontSize = 9.sp) }
+                                    TextButton(onClick = {
+                                        val source = copiedLayers
+                                        if (source.isNotEmpty()) {
+                                            val clones = source.mapIndexed { index, layer ->
+                                                layer.copy(
+                                                    id = "paste_${System.nanoTime()}_${index}",
+                                                    name = layer.name + " copy",
+                                                    x = (layer.x + 24f).coerceAtMost((320f - layer.width).coerceAtLeast(0f)),
+                                                    y = (layer.y + 24f).coerceAtMost((640f - layer.height).coerceAtLeast(0f)),
+                                                    groupId = ""
+                                                )
+                                            }
+                                            onReplaceLayers(layers + clones)
+                                            groupSelection = clones.map { it.id }.toSet()
+                                            selectedId = clones.lastOrNull()?.id
+                                        }
+                                    }, enabled = copiedLayers.isNotEmpty()) { Text("Paste", fontSize = 9.sp) }
+                                    TextButton(onClick = { distributeSelection(true) }) { Text("Distribute X", fontSize = 9.sp) }
+                                    TextButton(onClick = { distributeSelection(false) }) { Text("Distribute Y", fontSize = 9.sp) }
+                                }
                             }
                             if (groupSelection.size > 1) {
                                 Row(
