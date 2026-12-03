@@ -250,7 +250,7 @@ fun EditorScreen(
                                                 change.consume()
                                                 selectedId = layer.id
                                                 if (!layer.isLocked) {
-                                                    val canvasScale = scale.value.coerceAtLeast(0.01f)
+                                                    val canvasScale = scale.coerceAtLeast(0.01f)
                                                     val dx = drag.x / densityScale / canvasScale
                                                     val dy = drag.y / densityScale / canvasScale
                                                     val moving = when {
@@ -280,7 +280,7 @@ fun EditorScreen(
                                                     .pointerInput(layer.id, layer.width, layer.height, layer.x, layer.y) {
                                                         detectDragGestures { change, amount ->
                                                             change.consume()
-                                                            val factor = scale.value.coerceAtLeast(0.01f) * densityScale
+                                                            val factor = scale.coerceAtLeast(0.01f) * densityScale
                                                             val dw = amount.x / factor * horizontalSign
                                                             val dh = amount.y / factor * verticalSign
                                                             val newWidth = (layer.width + dw).coerceIn(12f, 320f)
@@ -303,7 +303,7 @@ fun EditorScreen(
                                                 .pointerInput(layer.id, layer.rotation) {
                                                     detectDragGestures { change, amount ->
                                                         change.consume()
-                                                        onUpdateLayer(layer.copy(rotation = (layer.rotation + amount.x / densityScale / scale.value.coerceAtLeast(0.01f) * 1.2f) % 360f))
+                                                        onUpdateLayer(layer.copy(rotation = (layer.rotation + amount.x / densityScale / scale.coerceAtLeast(0.01f) * 1.2f) % 360f))
                                                     }
                                                 }
                                         )
