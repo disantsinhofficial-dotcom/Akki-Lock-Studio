@@ -9,6 +9,28 @@ object ProjectRuntime {
     fun evaluateFormula(expression: String, globals: Map<String, Double>): Double? =
         runCatching { FormulaParser(expression, globals).parse().also { require(it.isFinite()) } }.getOrNull()
 
+    /** Resolves formula-backed globals and rejects cyclic dependencies. */
+    fun resolveGlobals(globals: Map<String, Pair<String, String>>): Map<String, Double> {
+        val resolved = linkedMapOf<String, Double>()
+        val visiting = mutableSetOf<String>()
+        fun resolve(name: String): Double? {
+            resolved[name]?.let { return it }
+            val entry = globals[name] ?: return null
+            if (!visiting.add(name)) return null
+            val result = if (entry.second.isNotBlank()) {
+                val dependencies = globals.keys.mapNotNull { key ->
+                    if (key == name && key in visiting) null else resolve(key)?.let { key to it }
+                }.toMap()
+                evaluateFormula(entry.second, dependencies)
+            } else entry.first.toDoubleOrNull()?.takeIf { it.isFinite() }
+            visiting.remove(name)
+            if (result != null) resolved[name] = result
+            return result
+        }
+        globals.keys.forEach(::resolve)
+        return resolved
+    }
+
     fun keyframeValue(frames: List<AnimationKeyframe>, property: String, timeMs: Long): Float? {
         val track = frames.asSequence()
             .filter { it.property.equals(property, true) && it.timeMs >= 0L && it.value.isFinite() }
