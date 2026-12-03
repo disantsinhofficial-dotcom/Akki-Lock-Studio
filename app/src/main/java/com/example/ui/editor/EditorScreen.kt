@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AnimationType
+import com.example.data.GroupLayout
 import com.example.data.LayerModel
 import com.example.data.LayerType
 import kotlin.math.roundToInt
@@ -222,6 +223,7 @@ fun EditorScreen(
             ) {
                 val frameWidth = minOf(maxWidth - 24.dp, (maxHeight - 16.dp) / 2f).coerceAtLeast(120.dp)
                 val scale = (frameWidth / 320.dp) * zoom
+                val stackPositions = remember(layers) { GroupLayout.stackPositions(layers) }
                 Box(Modifier.width(frameWidth).height(frameWidth * 2f).clip(RoundedCornerShape(2.dp)).background(background).border(1.dp, Color(0xFFE6E6E6).copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
                     Box(Modifier.width(320.dp).height(640.dp).graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f))) {
                         if (backgroundAssetPath.isNotBlank()) {
@@ -235,8 +237,11 @@ fun EditorScreen(
                         layers.forEach { layer ->
                             if (!layer.isHidden) {
                                 val isSelected = layer.id == selectedId
+                                val layoutPosition = stackPositions[layer.id]
+                                val displayX = layoutPosition?.first ?: layer.x
+                                val displayY = layoutPosition?.second ?: layer.y
                                 Box(
-                                    Modifier.offset { IntOffset(layer.x.roundToInt(), layer.y.roundToInt()) }
+                                    Modifier.offset { IntOffset(displayX.roundToInt(), displayY.roundToInt()) }
                                         .size(layer.width.dp, layer.height.dp)
                                         .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale, alpha = layer.alpha.coerceIn(0f, 1f))
                                         .background(if (layer.type == LayerType.SHAPE_RECT || layer.type == LayerType.SHAPE_CIRCLE) layerColor(layer.colorHex) else Color.Transparent, RoundedCornerShape(if (layer.type == LayerType.SHAPE_CIRCLE) 100.dp else 6.dp))
