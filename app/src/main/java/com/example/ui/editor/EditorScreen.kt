@@ -161,6 +161,32 @@ fun EditorScreen(
     }
 
     val selected = layers.firstOrNull { it.id == selectedId }
+
+    fun alignGroupSelection(mode: String) {
+        val targets = layers.filter { it.id in groupSelection }
+        if (targets.size < 2) return
+        val left = targets.minOf { it.x }
+        val top = targets.minOf { it.y }
+        val right = targets.maxOf { it.x + it.width }
+        val bottom = targets.maxOf { it.y + it.height }
+        val centerX = targets.map { it.x + it.width / 2f }.average().toFloat()
+        val centerY = targets.map { it.y + it.height / 2f }.average().toFloat()
+        targets.filterNot { it.isLocked }.forEach { layer ->
+            val next = when (mode) {
+                "LEFT" -> layer.copy(x = left)
+                "CENTER_X" -> layer.copy(x = centerX - layer.width / 2f)
+                "RIGHT" -> layer.copy(x = right - layer.width)
+                "TOP" -> layer.copy(y = top)
+                "CENTER_Y" -> layer.copy(y = centerY - layer.height / 2f)
+                "BOTTOM" -> layer.copy(y = bottom - layer.height)
+                else -> layer
+            }
+            onUpdateLayer(next.copy(
+                x = next.x.coerceIn(0f, (320f - next.width).coerceAtLeast(0f)),
+                y = next.y.coerceIn(0f, (640f - next.height).coerceAtLeast(0f))
+            ))
+        }
+    }
     var isAnimationPlaying by remember { mutableStateOf(false) }
     var animationReversePlayback by remember { mutableStateOf(false) }
 
@@ -414,6 +440,28 @@ fun EditorScreen(
                                 }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.HorizontalDistribute, "Stack selected horizontally", tint = Color.White) }
                                 IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = Color(0xFFE6E6E6)) }
                                 IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.List, "Layers", tint = Color.White) }
+                            }
+                            if (groupSelection.size > 1) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("ALIGN", color = Color.Gray, fontSize = 9.sp, modifier = Modifier.padding(end = 3.dp))
+                                    listOf("LEFT", "CENTER_X", "RIGHT", "TOP", "CENTER_Y", "BOTTOM").forEach { mode ->
+                                        TextButton(onClick = { alignGroupSelection(mode) }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                                            Text(
+                                                when (mode) {
+                                                    "CENTER_X" -> "Center X"
+                                                    "CENTER_Y" -> "Center Y"
+                                                    else -> mode.lowercase().replaceFirstChar { it.uppercase() }
+                                                },
+                                                fontSize = 9.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             if (showLayers) {
                                 LazyColumn(Modifier.heightIn(max = 135.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
