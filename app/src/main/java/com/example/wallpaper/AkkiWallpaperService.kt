@@ -474,16 +474,31 @@ class AkkiWallpaperService : WallpaperService() {
         }
 
         private fun projectGlobals(layers: JSONArray): Map<String, Double> {
-            val values = LinkedHashMap<String, Double>()
-            for (index in 0 until layers.length()) {
-                val layer = layers.optJSONObject(index) ?: continue
-                val name = layer.optString("globalName", "").trim()
-                if (name.isNotEmpty()) {
-                    val value = layer.optDouble("progressValue", Double.NaN)
-                    if (value.isFinite()) values[name] = value
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val json = prefs.getString(KEY_GLOBALS, "[]") ?: "[]"
+            val definitions = linkedMapOf<String, Pair<String, String>>()
+            runCatching {
+                val globals = JSONArray(json)
+                for (index in 0 until globals.length()) {
+                    val item = globals.optJSONObject(index) ?: continue
+                    val name = item.optString("name", "").trim()
+                    if (name.isNotEmpty()) {
+                        definitions[name] = item.optString("value", "") to item.optString("formula", "")
+                    }
                 }
             }
-            return values
+            // Keep projects created before document globals were synchronized working.
+            if (definitions.isEmpty()) {
+                for (index in 0 until layers.length()) {
+                    val layer = layers.optJSONObject(index) ?: continue
+                    val name = layer.optString("globalName", "").trim()
+                    if (name.isNotEmpty()) {
+                        val value = layer.optDouble("progressValue", Double.NaN)
+                        if (value.isFinite()) definitions[name] = value.toString() to ""
+                    }
+                }
+            }
+            return ProjectRuntime.resolveGlobals(definitions)
         }
 
         private fun keyframeValue(layer: org.json.JSONObject, property: String, timeMs: Long): Float? {
@@ -602,6 +617,7 @@ class AkkiWallpaperService : WallpaperService() {
     companion object {
         const val PREFS = "akki_wallpaper_project"
         const val KEY_LAYERS = "active_layers_json"
+        const val KEY_GLOBALS = "active_globals_json"
         private const val FRAME_INTERVAL_MS = 33L
         private const val CLOCK_INTERVAL_MS = 1000L
         private const val DESIGN_WIDTH = 320f
