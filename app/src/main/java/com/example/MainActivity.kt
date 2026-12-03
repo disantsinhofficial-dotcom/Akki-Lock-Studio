@@ -16,6 +16,7 @@ import com.example.data.ProjectEntity
 import com.example.data.ProjectDocument
 import com.example.data.ProjectDocumentCodec
 import com.example.data.ProjectGlobal
+import com.example.data.ProjectCanvas
 import com.example.ui.ai.AiAssistantScreen
 import com.example.ui.dashboard.DashboardScreen
 import com.example.ui.editor.EditorScreen
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
                     var projects by remember { mutableStateOf<List<ProjectEntity>>(emptyList()) }
                     var currentProject by remember { mutableStateOf<ProjectEntity?>(null) }
                     var currentLayers by remember { mutableStateOf<List<LayerModel>>(emptyList()) }
+                    var currentCanvas by remember { mutableStateOf(ProjectCanvas()) }
 
                     // Load projects from Room
                     LaunchedEffect(Unit) {
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
                         val document = runCatching {
                             ProjectDocumentCodec.decode(project.jsonDocument)
                         }.getOrNull()
+                        currentCanvas = document?.canvas ?: ProjectCanvas()
                         currentLayers = document?.layers ?: runCatching {
                             layerAdapter.fromJson(project.jsonLayers) ?: emptyList()
                         }.getOrDefault(emptyList())
@@ -89,6 +92,23 @@ class MainActivity : ComponentActivity() {
                             .apply()
                         selectedProjectId = project.id
                         currentScreen = "editor"
+                    }
+
+                    fun saveCurrentProjectCanvas(newCanvas: ProjectCanvas) {
+                        currentCanvas = newCanvas
+                        val proj = currentProject ?: return
+                        val previousDocument = runCatching { ProjectDocumentCodec.decode(proj.jsonDocument) }
+                            .getOrElse { ProjectDocumentCodec.fromLegacyLayers(currentLayers) }
+                        val updated = proj.copy(
+                            jsonDocument = ProjectDocumentCodec.encode(previousDocument.copy(canvas = newCanvas)),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        currentProject = updated
+                        val prefs = getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
+                        val editor = prefs.edit().putString("background_asset", newCanvas.backgroundAssetPath)
+                        runCatching { android.graphics.Color.parseColor(newCanvas.backgroundColor) }.getOrNull()?.let { editor.putInt("background_color", it) }
+                        editor.apply()
+                        lifecycleScope.launch { dao.updateProject(updated) }
                     }
 
                     fun saveCurrentProjectGlobals(newGlobals: List<ProjectGlobal>) {
@@ -195,6 +215,8 @@ class MainActivity : ComponentActivity() {
                             },
                             globals = currentProject?.let { runCatching { ProjectDocumentCodec.decode(it.jsonDocument).globals }.getOrDefault(emptyList()) } ?: emptyList(),
                             onUpdateGlobals = ::saveCurrentProjectGlobals,
+                            canvas = currentCanvas,
+                            onUpdateCanvas = ::saveCurrentProjectCanvas,
                             onBack = { currentScreen = "dashboard" }
                         )
                         "motion" -> MotionStudioScreen(
