@@ -153,7 +153,11 @@ class AkkiWallpaperService : WallpaperService() {
                             ))
                         }
                     }
-                    if (ProjectRuntime.hasKeyframeTracks(keyframes)) return true
+                    if (ProjectRuntime.hasKeyframeTracks(keyframes)) {
+                        val delay = layer.optLong("animationDelay", 0L).coerceAtLeast(0L)
+                        val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(1L)
+                        if (layer.optBoolean("animationLoop", true) || now - startedAt < delay + duration) return true
+                    }
                 }
                 val delay = layer.optLong("animationDelay", 0L).coerceAtLeast(0L)
                 when (layer.optString("type")) {
@@ -256,7 +260,9 @@ class AkkiWallpaperService : WallpaperService() {
             val color = parseColor(layer.optString("colorHex", "#FFFFFFFF"))
             val elapsedForLayer = (android.os.SystemClock.uptimeMillis() - startedAt - layer.optLong("animationDelay", 0L)).coerceAtLeast(0L)
             val keyframeDuration = layer.optLong("animationDuration", 2000L).coerceAtLeast(1L)
-            val keyframeTime = if (layer.optBoolean("animationReverse", false)) keyframeDuration - (elapsedForLayer % keyframeDuration) else elapsedForLayer % keyframeDuration
+            val keyframeLoop = layer.optBoolean("animationLoop", true)
+            val keyframeElapsed = if (keyframeLoop) elapsedForLayer % keyframeDuration else elapsedForLayer.coerceAtMost(keyframeDuration)
+            val keyframeTime = if (layer.optBoolean("animationReverse", false)) keyframeDuration - keyframeElapsed else keyframeElapsed
             val animatedX = keyframeValue(layer, "x", keyframeTime) ?: x
             val animatedY = keyframeValue(layer, "y", keyframeTime) ?: y
             val animatedScale = keyframeValue(layer, "scale", keyframeTime) ?: scale
