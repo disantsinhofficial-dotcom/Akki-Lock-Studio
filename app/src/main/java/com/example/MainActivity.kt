@@ -30,6 +30,19 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+private fun encodeWallpaperGlobals(globals: List<ProjectGlobal>): String {
+    val array = org.json.JSONArray()
+    globals.forEach { global ->
+        array.put(
+            org.json.JSONObject()
+                .put("name", global.name)
+                .put("value", global.value)
+                .put("formula", global.formula)
+        )
+    }
+    return array.toString()
+}
+
 class MainActivity : ComponentActivity() {
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val layerListType = Types.newParameterizedType(List::class.java, LayerModel::class.java)
@@ -126,14 +139,6 @@ class MainActivity : ComponentActivity() {
                             .putString(com.example.wallpaper.AkkiWallpaperService.KEY_GLOBALS, encodeWallpaperGlobals(newGlobals))
                             .apply()
                         lifecycleScope.launch { dao.updateProject(updated) }
-                    }
-
-                    fun encodeWallpaperGlobals(globals: List<ProjectGlobal>): String {
-                        val array = org.json.JSONArray()
-                        globals.forEach { global ->
-                            array.put(org.json.JSONObject().put("name", global.name).put("value", global.value).put("formula", global.formula))
-                        }
-                        return array.toString()
                     }
 
                     fun saveCurrentProjectLayers(newLayers: List<LayerModel>) {
