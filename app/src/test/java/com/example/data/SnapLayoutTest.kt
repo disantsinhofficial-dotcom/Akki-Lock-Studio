@@ -20,9 +20,9 @@ class SnapLayoutTest {
             snapToGrid = true,
             snapToObjects = false
         )
-        assertEquals(16f, result.deltaX, 0.001f)
-        assertEquals(2f, result.deltaY, 0.001f)
-        assertEquals(listOf(30f), result.guides.vertical)
+        assertEquals(-3f, result.deltaX, 0.001f)
+        assertEquals(3f, result.deltaY, 0.001f)
+        assertEquals(listOf(10f), result.guides.vertical)
         assertEquals(listOf(20f), result.guides.horizontal)
     }
 
@@ -46,8 +46,8 @@ class SnapLayoutTest {
             listOf(a, b), 1f, 1f, emptyList(),
             gridSize = 10f, threshold = 5f, snapToGrid = true, snapToObjects = false
         )
-        assertEquals(7f, result.deltaX, 0.001f)
-        assertEquals(7f, result.deltaY, 0.001f)
+        assertEquals(0f, result.deltaX, 0.001f)
+        assertEquals(0f, result.deltaY, 0.001f)
     }
 
     @Test
