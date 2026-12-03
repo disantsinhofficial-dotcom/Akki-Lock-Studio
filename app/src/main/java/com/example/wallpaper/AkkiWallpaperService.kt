@@ -20,6 +20,9 @@ import com.example.data.ProjectRuntime
 import org.json.JSONArray
 import java.io.File
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import java.util.Locale
 
 /**
@@ -35,6 +38,14 @@ class AkkiWallpaperService : WallpaperService() {
         private var visible = false
         private var surfaceReady = false
         private var startedAt = 0L
+        private val triggerStartTimes = HashMap<String, Long>()
+        private val unlockReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == Intent.ACTION_USER_PRESENT) {
+                    activateTrigger("UNLOCK")
+                }
+            }
+        }
         private var surfaceWidth = 0
         private var surfaceHeight = 0
         private val gifMovies = HashMap<String, Movie>()
@@ -43,13 +54,51 @@ class AkkiWallpaperService : WallpaperService() {
         private var currentGifLayer: org.json.JSONObject? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
-        init { setTouchEventsEnabled(true) }
+        init {
+            setTouchEventsEnabled(true)
+            registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+        }
+
+        private fun activateTrigger(trigger: String) {
+            val now = android.os.SystemClock.uptimeMillis()
+            val layers = projectLayers()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                if (layer.optBoolean("isHidden", false)) continue
+                if (AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS")).name == trigger) {
+                    triggerStartTimes[layer.optString("id")] = now
+                }
+            }
+            handler.removeCallbacks(frame)
+            if (visible && surfaceReady) handler.post(frame)
+        }
+
+        private fun triggerStartTime(layer: org.json.JSONObject, now: Long): Long? {
+            val id = layer.optString("id")
+            val mode = AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS"))
+            val eventStart = triggerStartTimes[id]
+            val interval = layer.optLong("animationIntervalMs", 60_000L).coerceAtLeast(1_000L)
+            return AnimationTriggerEngine.startTime(mode, startedAt, eventStart, now, interval)
+        }
+
+        private fun hasPendingTimedTriggers(): Boolean {
+            val layers = projectLayers()
+            val now = android.os.SystemClock.uptimeMillis()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                if (layer.optBoolean("isHidden", false)) continue
+                if (AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS")) == AnimationTriggerEngine.Mode.TIMED &&
+                    triggerStartTime(layer, now) == null) return true
+            }
+            return false
+        }
         private val frame = object : Runnable {
             override fun run() {
                 if (!visible || !surfaceReady) return
                 drawProjectFrame()
                 when {
                     hasAnimatedLayers() -> handler.postDelayed(this, FRAME_INTERVAL_MS)
+                    hasPendingTimedTriggers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
                     hasClockLayers() || hasBatteryLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
                 }
             }
@@ -89,8 +138,12 @@ class AkkiWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             visible = false
+            runCatching { unregisterReceiver(unlockReceiver) }
+            triggerStartTimes.clear()
             surfaceReady = false
             handler.removeCallbacks(frame)
+            runCatching { unregisterReceiver(unlockReceiver) }
+            triggerStartTimes.clear()
             gifMovies.clear()
             gifStartTimes.clear()
             staticBitmaps.values.forEach { it.recycle() }
@@ -140,6 +193,11 @@ class AkkiWallpaperService : WallpaperService() {
             for (i in 0 until layers.length()) {
                 val layer = layers.optJSONObject(i) ?: continue
                 if (layer.optBoolean("isHidden", false)) continue
+                val triggerMode = AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS"))
+                if (triggerStartTime(layer, now) == null) {
+                    if (triggerMode == AnimationTriggerEngine.Mode.TIMED) continue
+                    else continue
+                }
                 val keyframesJson = layer.optJSONArray("keyframes")
                 if (keyframesJson != null) {
                     val keyframes = buildList {
@@ -258,7 +316,9 @@ class AkkiWallpaperService : WallpaperService() {
             val rotation = layer.optDouble("rotation", 0.0).toFloat()
             val type = layer.optString("type", "TEXT")
             val color = parseColor(layer.optString("colorHex", "#FFFFFFFF"))
-            val elapsedForLayer = (android.os.SystemClock.uptimeMillis() - startedAt - layer.optLong("animationDelay", 0L)).coerceAtLeast(0L)
+            val nowForLayer = android.os.SystemClock.uptimeMillis()
+            val triggerStart = triggerStartTime(layer, nowForLayer)
+            val elapsedForLayer = (nowForLayer - (triggerStart ?: nowForLayer) - layer.optLong("animationDelay", 0L)).coerceAtLeast(0L)
             val keyframeDuration = layer.optLong("animationDuration", 2000L).coerceAtLeast(1L)
             val keyframeLoop = layer.optBoolean("animationLoop", true)
             val keyframeElapsed = if (keyframeLoop) elapsedForLayer % keyframeDuration else elapsedForLayer.coerceAtMost(keyframeDuration)
@@ -274,7 +334,7 @@ class AkkiWallpaperService : WallpaperService() {
             val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(250L)
             val animation = LayerAnimationEngine.evaluate(
                 animationType,
-                android.os.SystemClock.uptimeMillis() - startedAt,
+                elapsedForLayer,
                 duration,
                 layer.optBoolean("animationLoop", true)
             )
@@ -483,6 +543,7 @@ class AkkiWallpaperService : WallpaperService() {
         override fun onTouchEvent(event: MotionEvent) {
             super.onTouchEvent(event)
             if (event.action != MotionEvent.ACTION_UP) return
+            activateTrigger("TAP")
             val layers = projectLayers()
             val surfaceW = surfaceWidth.toFloat().coerceAtLeast(1f)
             val surfaceH = surfaceHeight.toFloat().coerceAtLeast(1f)
