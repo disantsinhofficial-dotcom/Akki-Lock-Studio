@@ -182,26 +182,14 @@ fun EditorScreen(
 
     fun distributeSelection(horizontal: Boolean) {
         val targets = layers.filter { it.id in groupSelection }
-            .sortedBy { if (horizontal) it.x else it.y }
-        if (targets.size < 3) return
-        val first = targets.first()
-        val last = targets.last()
-        val start = if (horizontal) first.x + first.width else first.y + first.height
-        val end = if (horizontal) last.x else last.y
-        val totalSize = targets.drop(1).dropLast(1).sumOf { if (horizontal) it.width.toDouble() else it.height.toDouble() }.toFloat()
-        val gap = ((end - start - totalSize) / (targets.size - 1)).coerceAtLeast(0f)
-        var cursor = start + gap
-        val updated = layers.toMutableList()
-        targets.drop(1).dropLast(1).forEach { layer ->
-            if (!layer.isLocked) {
-                val index = updated.indexOfFirst { it.id == layer.id }
-                if (index >= 0) {
-                    updated[index] = if (horizontal) layer.copy(x = cursor) else layer.copy(y = cursor)
-                }
-            }
-            cursor += (if (horizontal) layer.width else layer.height) + gap
-        }
-        onReplaceLayers(updated)
+        val positions = GroupLayout.distributePositions(targets, horizontal)
+        if (positions.isEmpty()) return
+        onReplaceLayers(layers.map { layer ->
+            positions[layer.id]?.let { (x, y) -> layer.copy(
+                x = x.coerceIn(0f, (320f - layer.width).coerceAtLeast(0f)),
+                y = y.coerceIn(0f, (640f - layer.height).coerceAtLeast(0f))
+            ) } ?: layer
+        })
     }
 
     fun alignGroupSelection(mode: String) {
