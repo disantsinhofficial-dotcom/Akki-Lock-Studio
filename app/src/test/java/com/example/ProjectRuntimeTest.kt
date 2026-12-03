@@ -28,6 +28,31 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun resolvesForwardReferencesIndependentlyAndRecomputesChangedInputs() {
+        val definitions = linkedMapOf(
+            "total" to ("0" to "subtotal + tax"),
+            "subtotal" to ("0" to "price * quantity"),
+            "tax" to ("5" to ""),
+            "quantity" to ("2" to ""),
+            "price" to ("10" to ""),
+            "cycleA" to ("0" to "cycleB + 1"),
+            "cycleB" to ("0" to "cycleA + 1"),
+            "blocked" to ("0" to "cycleA + 10"),
+            "unrelated" to ("7" to "")
+        )
+
+        val first = ProjectRuntime.resolveGlobals(definitions)
+        assertEquals(25.0, first["total"]!!, 0.0001)
+        assertEquals(7.0, first["unrelated"]!!, 0.0001)
+        assertNull(first["cycleA"])
+        assertNull(first["cycleB"])
+        assertNull(first["blocked"])
+
+        val updated = ProjectRuntime.resolveGlobals(definitions + ("price" to ("20" to "")))
+        assertEquals(45.0, updated["total"]!!, 0.0001)
+    }
+
+    @Test
     fun supportsMathFunctionsConstantsAndPowerPrecedence() {
         assertEquals(8.0, ProjectRuntime.evaluateFormula("2^3", emptyMap())!!, 0.0001)
         assertEquals(512.0, ProjectRuntime.evaluateFormula("2^3^2", emptyMap())!!, 0.0001)
