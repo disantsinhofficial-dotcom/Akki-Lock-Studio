@@ -31,6 +31,11 @@ object ProjectRuntime {
         return resolved
     }
 
+    /** True when at least one usable keyframe track can change the rendered frame. */
+    fun hasKeyframeTracks(frames: List<AnimationKeyframe>): Boolean = frames.any {
+        it.property.isNotBlank() && it.timeMs >= 0L && it.value.isFinite()
+    }
+
     fun keyframeValue(frames: List<AnimationKeyframe>, property: String, timeMs: Long): Float? {
         val track = frames.asSequence()
             .filter { it.property.equals(property, true) && it.timeMs >= 0L && it.value.isFinite() }
