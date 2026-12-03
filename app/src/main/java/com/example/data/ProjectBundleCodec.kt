@@ -50,7 +50,35 @@ object ProjectBundleCodec {
             }
             layer.copy(assetPath = relativePath)
         }
-        val portable = document.copy(layers = rewrittenLayers, assets = assetRecords)
+        var rewrittenCanvas = document.canvas
+        if (document.canvas.backgroundAssetPath.isNotBlank()) {
+            val source = File(document.canvas.backgroundAssetPath).canonicalFile
+            require(source.isFile && source.path.startsWith(root.path + File.separator)) {
+                "Background asset must be an existing file inside app storage"
+            }
+            val assetId = "asset_" + sha256(source.path).take(16)
+            val extension = source.extension.lowercase(Locale.ROOT)
+                .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
+            val relativePath = ASSET_PREFIX + assetId + "." + extension
+            if (!bundleAssets.containsKey(relativePath)) {
+                val sourceLength = source.length()
+                require(sourceLength <= MAX_ENTRY_BYTES) { "Background asset is too large: ${source.name}" }
+                totalAssetBytes += sourceLength
+                require(totalAssetBytes <= MAX_TOTAL_BYTES) { "Project assets exceed the project archive size limit" }
+                val bytes = source.readBytes()
+                require(bytes.size.toLong() == sourceLength) { "Background asset changed while being exported: ${source.name}" }
+                bundleAssets[relativePath] = bytes
+                assetRecords += ProjectAsset(
+                    id = assetId,
+                    displayName = source.name,
+                    relativePath = relativePath,
+                    mimeType = mimeType(extension),
+                    isAnimated = extension == "gif"
+                )
+            }
+            rewrittenCanvas = rewrittenCanvas.copy(backgroundAssetPath = relativePath)
+        }
+        val portable = document.copy(layers = rewrittenLayers, assets = assetRecords, canvas = rewrittenCanvas)
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
             zip.write(ProjectDocumentCodec.encode(portable).toByteArray(Charsets.UTF_8))
@@ -112,7 +140,17 @@ object ProjectBundleCodec {
                 layer.copy(assetPath = restored)
             }
         }
-        return document.copy(layers = layers)
+        val restoredBackground = if (document.canvas.backgroundAssetPath.isBlank()) {
+            ""
+        } else {
+            requireNotNull(extractedPaths[document.canvas.backgroundAssetPath]) {
+                "Project background references an asset missing from the archive"
+            }
+        }
+        return document.copy(
+            layers = layers,
+            canvas = document.canvas.copy(backgroundAssetPath = restoredBackground)
+        )
     }
 
     private fun validateEntryName(name: String): String {
