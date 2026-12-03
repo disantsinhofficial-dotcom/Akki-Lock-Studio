@@ -164,20 +164,27 @@ fun EditorScreen(
     var isAnimationPlaying by remember { mutableStateOf(false) }
     var animationReversePlayback by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isAnimationPlaying, animationReversePlayback, activeTab, selected?.id, selected?.animationDuration, selected?.animationLoop) {
+    LaunchedEffect(isAnimationPlaying, animationReversePlayback, activeTab, selected?.id, selected?.animationDuration, selected?.animationLoop, selected?.animationRepeatCount, selected?.animationAutoReverse, selected?.animationDelay) {
         if (isAnimationPlaying && activeTab == EditorTab.ANIMATIONS) {
-            val duration = (selected?.animationDuration ?: 3000L).coerceAtLeast(1L)
+            val layer = selected
+            val duration = (layer?.animationDuration ?: 3000L).coerceAtLeast(1L)
+            val repeatLimit = (layer?.animationRepeatCount ?: 0).coerceAtLeast(0)
+            var completedCycles = 0
+            var reverse = animationReversePlayback
+            if ((layer?.animationDelay ?: 0L) > 0L) delay(layer.animationDelay.coerceAtMost(60_000L))
             while (isAnimationPlaying) {
                 delay(16L)
-                val next = if (animationReversePlayback) animationPlayheadMs - 16L else animationPlayheadMs + 16L
+                val next = if (reverse) animationPlayheadMs - 16L else animationPlayheadMs + 16L
                 when {
-                    next < 0L -> {
-                        if (selected?.animationLoop == true) animationPlayheadMs = duration
-                        else { animationPlayheadMs = 0L; isAnimationPlaying = false }
-                    }
-                    next >= duration -> {
-                        if (selected?.animationLoop == true) animationPlayheadMs = 0L
-                        else { animationPlayheadMs = duration; isAnimationPlaying = false }
+                    next < 0L || next >= duration -> {
+                        completedCycles++
+                        if (layer?.animationLoop != true || (repeatLimit > 0 && completedCycles >= repeatLimit)) {
+                            animationPlayheadMs = if (reverse) 0L else duration
+                            isAnimationPlaying = false
+                        } else {
+                            if (layer.animationAutoReverse) reverse = !reverse
+                            animationPlayheadMs = if (reverse) duration else 0L
+                        }
                     }
                     else -> animationPlayheadMs = next
                 }
@@ -577,7 +584,17 @@ fun EditorScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = layer.animationLoop, onCheckedChange = { onUpdateLayer(layer.copy(animationLoop = it)) })
                                     Text("Loop", color = Color.White, fontSize = 11.sp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Checkbox(checked = layer.animationAutoReverse, onCheckedChange = { onUpdateLayer(layer.copy(animationAutoReverse = it)) }, enabled = layer.animationLoop)
+                                    Text("Auto reverse", color = Color.White, fontSize = 11.sp)
                                 }
+                                OutlinedTextField(
+                                    value = layer.animationRepeatCount.toString(),
+                                    onValueChange = { raw -> raw.toIntOrNull()?.let { onUpdateLayer(layer.copy(animationRepeatCount = it.coerceIn(0, 1000))) } },
+                                    label = { Text("Repeat count (0 = infinite)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 Text("KEYFRAME TRACK", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     listOf("x", "y", "scale", "alpha", "rotation").forEach { property ->
