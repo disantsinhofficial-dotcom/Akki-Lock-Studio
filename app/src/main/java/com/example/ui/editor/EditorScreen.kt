@@ -169,9 +169,10 @@ fun EditorScreen(
             val layer = selected
             val duration = (layer?.animationDuration ?: 3000L).coerceAtLeast(1L)
             val repeatLimit = (layer?.animationRepeatCount ?: 0).coerceAtLeast(0)
+            val delayMs = (layer?.animationDelay ?: 0L).coerceAtLeast(0L)
             var completedCycles = 0
             var reverse = animationReversePlayback
-            if ((layer?.animationDelay ?: 0L) > 0L) delay(layer.animationDelay.coerceAtMost(60_000L))
+            if (delayMs > 0L) delay(delayMs.coerceAtMost(60_000L))
             while (isAnimationPlaying) {
                 delay(16L)
                 val next = if (reverse) animationPlayheadMs - 16L else animationPlayheadMs + 16L
