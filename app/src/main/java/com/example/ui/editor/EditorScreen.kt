@@ -172,6 +172,14 @@ fun EditorScreen(
                 val scale = (frameWidth / 320.dp) * zoom
                 Box(Modifier.width(frameWidth).height(frameWidth * 2f).clip(RoundedCornerShape(2.dp)).background(background).border(1.dp, Color(0xFFE6E6E6).copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
                     Box(Modifier.width(320.dp).height(640.dp).graphicsLayer(scaleX = scale, scaleY = scale, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f))) {
+                        if (backgroundAssetPath.isNotBlank()) {
+                            AsyncImage(
+                                model = File(backgroundAssetPath),
+                                contentDescription = "Project background",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                        }
                         layers.forEach { layer ->
                             if (!layer.isHidden) {
                                 val isSelected = layer.id == selectedId
