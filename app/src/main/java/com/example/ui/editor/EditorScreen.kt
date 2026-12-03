@@ -1,6 +1,7 @@
 package com.example.ui.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -39,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -863,6 +866,30 @@ fun EditorScreen(
                                                 label = { Text(easing.replace("_", " "), fontSize = 8.sp) }
                                             )
                                         }
+                                    }
+                                    Text("EASING CURVE • ${editingFrame.easing.replace("_", " ")}", color = Color.Gray, fontSize = 9.sp)
+                                    Canvas(
+                                        modifier = Modifier.fillMaxWidth().height(104.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(0xFF20242C))
+                                    ) {
+                                        val inset = 12.dp.toPx()
+                                        val graphWidth = (size.width - inset * 2f).coerceAtLeast(1f)
+                                        val graphHeight = (size.height - inset * 2f).coerceAtLeast(1f)
+                                        val samples = ProjectRuntime.easingSamples(editingFrame.easing, 51)
+                                        val path = Path()
+                                        samples.forEachIndexed { index, sample ->
+                                            val x = inset + sample.first * graphWidth
+                                            val y = inset + (1f - sample.second.coerceIn(-0.08f, 1.08f)) / 1.16f * graphHeight
+                                            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                        }
+                                        for (step in 0..4) {
+                                            val x = inset + graphWidth * step / 4f
+                                            val y = inset + graphHeight * step / 4f
+                                            drawLine(Color(0xFF454B56), androidx.compose.ui.geometry.Offset(x, inset), androidx.compose.ui.geometry.Offset(x, inset + graphHeight), 1.dp.toPx())
+                                            drawLine(Color(0xFF454B56), androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(inset + graphWidth, y), 1.dp.toPx())
+                                        }
+                                        drawPath(path, Color(0xFF80CBC4), style = Stroke(width = 3.dp.toPx()))
                                     }
                                 } else {
                                     Text("Select a keyframe below to edit its value and easing.", color = Color.Gray, fontSize = 9.sp)
