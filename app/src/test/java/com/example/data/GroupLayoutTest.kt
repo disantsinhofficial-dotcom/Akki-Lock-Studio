@@ -40,7 +40,7 @@ class GroupLayoutTest {
 
     @Test
     fun negativeSpacingIsClampedToZero() {
-        val first = LayerModel(id = "a", name = "A", type = LayerType.TEXT, width = 10f, groupId = "g", groupOrientation = "HORIZONTAL", groupSpacing = -8f)
+        val first = LayerModel(id = "a", name = "A", type = LayerType.TEXT, x = 0f, y = 0f, width = 10f, groupId = "g", groupOrientation = "HORIZONTAL", groupSpacing = -8f)
         val second = first.copy(id = "b", width = 5f)
 
         assertEquals(10f to 0f, GroupLayout.stackPositions(listOf(first, second))["b"])
