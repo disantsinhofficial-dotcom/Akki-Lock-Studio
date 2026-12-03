@@ -161,6 +161,29 @@ fun EditorScreen(
     }
 
     val selected = layers.firstOrNull { it.id == selectedId }
+    var isAnimationPlaying by remember { mutableStateOf(false) }
+    var animationReversePlayback by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isAnimationPlaying, animationReversePlayback, activeTab, selected?.id, selected?.animationDuration, selected?.animationLoop) {
+        if (isAnimationPlaying && activeTab == EditorTab.ANIMATIONS) {
+            val duration = (selected?.animationDuration ?: 3000L).coerceAtLeast(1L)
+            while (isAnimationPlaying) {
+                delay(16L)
+                val next = if (animationReversePlayback) animationPlayheadMs - 16L else animationPlayheadMs + 16L
+                when {
+                    next < 0L -> {
+                        if (selected?.animationLoop == true) animationPlayheadMs = duration
+                        else { animationPlayheadMs = 0L; isAnimationPlaying = false }
+                    }
+                    next >= duration -> {
+                        if (selected?.animationLoop == true) animationPlayheadMs = 0L
+                        else { animationPlayheadMs = duration; isAnimationPlaying = false }
+                    }
+                    else -> animationPlayheadMs = next
+                }
+            }
+        }
+    }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) runCatching {
             val document = ProjectDocument(layers = layers, globals = globals, canvas = canvas)
@@ -243,10 +266,15 @@ fun EditorScreen(
                                 val layoutPosition = stackPositions[layer.id]
                                 val displayX = layoutPosition?.first ?: layer.x
                                 val displayY = layoutPosition?.second ?: layer.y
+                                val previewX = ProjectRuntime.keyframeValue(layer.keyframes, "x", animationPlayheadMs) ?: displayX
+                                val previewY = ProjectRuntime.keyframeValue(layer.keyframes, "y", animationPlayheadMs) ?: displayY
+                                val previewScale = (ProjectRuntime.keyframeValue(layer.keyframes, "scale", animationPlayheadMs) ?: layer.scale).coerceIn(0.01f, 10f)
+                                val previewAlpha = (ProjectRuntime.keyframeValue(layer.keyframes, "alpha", animationPlayheadMs) ?: layer.alpha).coerceIn(0f, 1f)
+                                val previewRotation = ProjectRuntime.keyframeValue(layer.keyframes, "rotation", animationPlayheadMs) ?: layer.rotation
                                 Box(
-                                    Modifier.offset { IntOffset(displayX.roundToInt(), displayY.roundToInt()) }
+                                    Modifier.offset { IntOffset(previewX.roundToInt(), previewY.roundToInt()) }
                                         .size(layer.width.dp, layer.height.dp)
-                                        .graphicsLayer(rotationZ = layer.rotation, scaleX = layer.scale, scaleY = layer.scale, alpha = layer.alpha.coerceIn(0f, 1f))
+                                        .graphicsLayer(rotationZ = previewRotation, scaleX = previewScale, scaleY = previewScale, alpha = previewAlpha)
                                         .background(if (layer.type == LayerType.SHAPE_RECT || layer.type == LayerType.SHAPE_CIRCLE) layerColor(layer.colorHex) else Color.Transparent, RoundedCornerShape(if (layer.type == LayerType.SHAPE_CIRCLE) 100.dp else 6.dp))
                                         .then(if (isSelected) Modifier.border(1.5.dp, Color(0xFFE6E6E6), RoundedCornerShape(6.dp)) else Modifier)
                                          .clickable {
@@ -520,6 +548,28 @@ fun EditorScreen(
                                 }
                             }
                             selected?.let { layer ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(onClick = {
+                                        if (animationPlayheadMs >= layer.animationDuration) animationPlayheadMs = 0L
+                                        isAnimationPlaying = !isAnimationPlaying
+                                    }) { Text(if (isAnimationPlaying) "Pause" else "Play") }
+                                    TextButton(onClick = {
+                                        isAnimationPlaying = false
+                                        animationPlayheadMs = 0L
+                                    }) { Text("Stop") }
+                                    TextButton(onClick = {
+                                        animationReversePlayback = !animationReversePlayback
+                                    }) { Text(if (animationReversePlayback) "Reverse: ON" else "Reverse") }
+                                }
+                                Text(
+                                    "LIVE PREVIEW • ${animationPlayheadMs} / ${layer.animationDuration} ms",
+                                    color = Color(0xFFE6E6E6),
+                                    fontSize = 9.sp
+                                )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Duration", color = Color.Gray, fontSize = 10.sp)
                                     Slider(value = layer.animationDuration.coerceIn(250L, 10000L).toFloat(), onValueChange = { onUpdateLayer(layer.copy(animationDuration = it.toLong())) }, valueRange = 250f..10000f, modifier = Modifier.weight(1f))
