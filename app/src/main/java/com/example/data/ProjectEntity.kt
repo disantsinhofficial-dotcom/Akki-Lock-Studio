@@ -80,7 +80,11 @@ data class AnimationKeyframe(
     val timeMs: Long,
     val property: String,
     val value: Float,
-    val easing: String = "LINEAR"
+    val easing: String = "LINEAR",
+    val bezierX1: Float = 0.25f,
+    val bezierY1: Float = 0.1f,
+    val bezierX2: Float = 0.25f,
+    val bezierY2: Float = 1f
 )
 
 enum class LayerType {
