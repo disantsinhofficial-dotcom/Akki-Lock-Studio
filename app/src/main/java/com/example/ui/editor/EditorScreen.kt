@@ -132,6 +132,7 @@ fun EditorScreen(
     background = remember(canvas.backgroundColor) { runCatching { Color(android.graphics.Color.parseColor(canvas.backgroundColor)) }.getOrDefault(Color(0xFF303030)) }
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
+    val densityScale = androidx.compose.ui.platform.LocalDensity.current.density
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -249,15 +250,64 @@ fun EditorScreen(
                                                 change.consume()
                                                 selectedId = layer.id
                                                 if (!layer.isLocked) {
-                                                    val dx = drag.x
-                                                    val dy = drag.y
-                                                    val moving = if (layer.groupId.isBlank()) listOf(layer) else layers.filter { it.groupId == layer.groupId && !it.isLocked }
-                                                    moving.forEach { member -> onUpdateLayer(member.copy(x = (member.x + dx).coerceIn(0f, 300f), y = (member.y + dy).coerceIn(0f, 620f))) }
+                                                    val canvasScale = scale.value.coerceAtLeast(0.01f)
+                                                    val dx = drag.x / densityScale / canvasScale
+                                                    val dy = drag.y / densityScale / canvasScale
+                                                    val moving = when {
+                                                        layer.id in groupSelection && groupSelection.size > 1 -> layers.filter { it.id in groupSelection && !it.isLocked }
+                                                        layer.groupId.isNotBlank() -> layers.filter { it.groupId == layer.groupId && !it.isLocked }
+                                                        else -> listOf(layer)
+                                                    }
+                                                    moving.forEach { member ->
+                                                        onUpdateLayer(member.copy(
+                                                            x = (member.x + dx).coerceIn(0f, (320f - member.width).coerceAtLeast(0f)),
+                                                            y = (member.y + dy).coerceIn(0f, (640f - member.height).coerceAtLeast(0f))
+                                                        ))
+                                                    }
                                                 }
                                             }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    if (isSelected && !layer.isLocked) {
+                                        // Corner grips resize from the opposite anchored corner.
+                                        @Composable
+                                        fun resizeGrip(alignment: Alignment, horizontalSign: Float, verticalSign: Float) {
+                                            Box(
+                                                Modifier.align(alignment).size(18.dp)
+                                                    .background(Color(0xFFE6E6E6), RoundedCornerShape(5.dp))
+                                                    .border(1.dp, Color(0xFF202020), RoundedCornerShape(5.dp))
+                                                    .pointerInput(layer.id, layer.width, layer.height, layer.x, layer.y) {
+                                                        detectDragGestures { change, amount ->
+                                                            change.consume()
+                                                            val factor = scale.value.coerceAtLeast(0.01f) * densityScale
+                                                            val dw = amount.x / factor * horizontalSign
+                                                            val dh = amount.y / factor * verticalSign
+                                                            val newWidth = (layer.width + dw).coerceIn(12f, 320f)
+                                                            val newHeight = (layer.height + dh).coerceIn(12f, 640f)
+                                                            val nextX = if (horizontalSign < 0f) layer.x + layer.width - newWidth else layer.x
+                                                            val nextY = if (verticalSign < 0f) layer.y + layer.height - newHeight else layer.y
+                                                            onUpdateLayer(layer.copy(x = nextX, y = nextY, width = newWidth, height = newHeight))
+                                                        }
+                                                    }
+                                            )
+                                        }
+                                        resizeGrip(Alignment.TopStart, -1f, -1f)
+                                        resizeGrip(Alignment.TopEnd, 1f, -1f)
+                                        resizeGrip(Alignment.BottomStart, -1f, 1f)
+                                        resizeGrip(Alignment.BottomEnd, 1f, 1f)
+                                        Box(
+                                            Modifier.align(Alignment.TopCenter).offset(y = (-25).dp)
+                                                .size(18.dp).background(Color(0xFF80CBC4), RoundedCornerShape(50))
+                                                .border(1.dp, Color(0xFF202020), RoundedCornerShape(50))
+                                                .pointerInput(layer.id, layer.rotation) {
+                                                    detectDragGestures { change, amount ->
+                                                        change.consume()
+                                                        onUpdateLayer(layer.copy(rotation = (layer.rotation + amount.x / densityScale / scale.value.coerceAtLeast(0.01f) * 1.2f) % 360f))
+                                                    }
+                                                }
+                                        )
+                                    }
                                     when (layer.type) {
                                         LayerType.TEXT -> Text(layer.textContent, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, fontWeight = FontWeight.Bold)
                                         LayerType.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
