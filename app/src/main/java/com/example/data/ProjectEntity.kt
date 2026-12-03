@@ -63,6 +63,9 @@ data class LayerModel(
     val groupSpacing: Float = 8f,
     val animationReverse: Boolean = false,
     val animationTrigger: String = "ALWAYS",
+    /** Number of additional cycles; 0 means unlimited when looping is enabled. */
+    val animationRepeatCount: Int = 0,
+    val animationAutoReverse: Boolean = false,
     val keyframes: List<AnimationKeyframe> = emptyList(),
     val globalName: String = "",
     val formula: String = "",
