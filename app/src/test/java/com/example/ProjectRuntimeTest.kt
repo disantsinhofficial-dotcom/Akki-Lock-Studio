@@ -42,6 +42,16 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun recognizesOnlyUsableKeyframeTracksForWallpaperRefresh() {
+        assertEquals(true, ProjectRuntime.hasKeyframeTracks(listOf(AnimationKeyframe(0L, "x", 10f))))
+        assertEquals(false, ProjectRuntime.hasKeyframeTracks(listOf(
+            AnimationKeyframe(-1L, "x", 10f),
+            AnimationKeyframe(10L, "", 20f),
+            AnimationKeyframe(20L, "y", Float.NaN)
+        )))
+    }
+
+    @Test
     fun interpolatesKeyframesWithEasing() {
         val frames = listOf(
             AnimationKeyframe(0L, "alpha", 0f, "LINEAR"),
