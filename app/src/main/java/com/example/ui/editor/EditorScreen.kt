@@ -169,6 +169,8 @@ fun EditorScreen(
             val layer = selected
             val duration = (layer?.animationDuration ?: 3000L).coerceAtLeast(1L)
             val repeatLimit = (layer?.animationRepeatCount ?: 0).coerceAtLeast(0)
+            val loopEnabled = layer?.animationLoop == true
+            val autoReverse = layer?.animationAutoReverse == true
             val delayMs = (layer?.animationDelay ?: 0L).coerceAtLeast(0L)
             var completedCycles = 0
             var reverse = animationReversePlayback
@@ -179,11 +181,11 @@ fun EditorScreen(
                 when {
                     next < 0L || next >= duration -> {
                         completedCycles++
-                        if (layer?.animationLoop != true || (repeatLimit > 0 && completedCycles >= repeatLimit)) {
+                        if (ProjectRuntime.shouldStopAnimation(loopEnabled, repeatLimit, completedCycles)) {
                             animationPlayheadMs = if (reverse) 0L else duration
                             isAnimationPlaying = false
                         } else {
-                            if (layer.animationAutoReverse) reverse = !reverse
+                            if (autoReverse) reverse = !reverse
                             animationPlayheadMs = if (reverse) duration else 0L
                         }
                     }
