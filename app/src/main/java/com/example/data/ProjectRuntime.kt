@@ -52,10 +52,30 @@ object ProjectRuntime {
         val right = track[rightIndex]
         val span = (right.timeMs - left.timeMs).coerceAtLeast(1L)
         var t = (timeMs - left.timeMs).toFloat() / span.toFloat()
-        t = applyEasing(t, right.easing)
+        t = applyEasing(t, right.easing, right.bezierX1, right.bezierY1, right.bezierX2, right.bezierY2)
         return left.value + (right.value - left.value) * t
     }
 
+    /** Applies a cubic Bezier by solving x before sampling y. */
+    fun applyEasing(progress: Float, easing: String, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+        if (!easing.equals("CUBIC_BEZIER", true)) return applyEasing(progress, easing)
+        val targetX = progress.coerceIn(0f, 1f)
+        val p1x = x1.coerceIn(0f, 1f)
+        val p2x = x2.coerceIn(0f, 1f)
+        val p1y = y1.coerceIn(-2f, 2f)
+        val p2y = y2.coerceIn(-2f, 2f)
+        fun component(t: Float, a: Float, b: Float): Float {
+            val inverse = 1f - t
+            return 3f * inverse * inverse * t * a + 3f * inverse * t * t * b + t * t * t
+        }
+        var low = 0f
+        var high = 1f
+        repeat(24) {
+            val mid = (low + high) / 2f
+            if (component(mid, p1x, p2x) < targetX) low = mid else high = mid
+        }
+        return component((low + high) / 2f, p1y, p2y)
+    }
     /** Samples an easing curve for graph visualization using normalized input positions. */
     fun easingSamples(easing: String, sampleCount: Int = 41): List<Pair<Float, Float>> {
         val count = sampleCount.coerceIn(2, 501)
@@ -72,10 +92,7 @@ object ProjectRuntime {
             "EASE_IN" -> t * t
             "EASE_OUT" -> 1f - (1f - t) * (1f - t)
             "EASE_IN_OUT" -> if (t < 0.5f) 2f * t * t else 1f - (-2f * t + 2f).let { it * it } / 2f
-            "CUBIC_BEZIER" -> {
-                // Smoothstep-equivalent cubic Bezier with endpoints (0,0) and (1,1).
-                t * t * (3f - 2f * t)
-            }
+            "CUBIC_BEZIER" -> applyEasing(t, "CUBIC_BEZIER", 0.25f, 0.1f, 0.25f, 1f)
             "BOUNCE" -> {
                 val n = 7.5625f
                 val d = 2.75f
