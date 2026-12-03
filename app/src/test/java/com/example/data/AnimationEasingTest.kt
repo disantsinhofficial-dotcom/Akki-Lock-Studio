@@ -24,6 +24,25 @@ class AnimationEasingTest {
     }
 
     @Test
+    fun customBezierHonorsControlPointsAndEndpoints() {
+        assertEquals(0f, ProjectRuntime.applyEasing(0f, "CUBIC_BEZIER", 0.1f, 0.8f, 0.9f, 0.2f), 0.0001f)
+        assertEquals(1f, ProjectRuntime.applyEasing(1f, "CUBIC_BEZIER", 0.1f, 0.8f, 0.9f, 0.2f), 0.0001f)
+        val easeOut = ProjectRuntime.applyEasing(0.25f, "CUBIC_BEZIER", 0.1f, 0.8f, 0.9f, 1f)
+        val easeIn = ProjectRuntime.applyEasing(0.25f, "CUBIC_BEZIER", 0.1f, 0f, 0.9f, 0.2f)
+        assertTrue("control points should change the curve", easeOut > easeIn)
+    }
+
+    @Test
+    fun customBezierKeyframeInterpolationUsesStoredControlPoints() {
+        val frames = listOf(
+            AnimationKeyframe(0L, "x", 0f),
+            AnimationKeyframe(1000L, "x", 100f, "CUBIC_BEZIER", 0.1f, 0.9f, 0.9f, 1f)
+        )
+        val expected = ProjectRuntime.applyEasing(0.5f, "CUBIC_BEZIER", 0.1f, 0.9f, 0.9f, 1f) * 100f
+        assertEquals(expected, ProjectRuntime.keyframeValue(frames, "x", 500L)!!, 0.001f)
+    }
+
+    @Test
     fun standardCurvesKeepEndpointsAndExpectedMidpoints() {
         assertEquals(0f, ProjectRuntime.applyEasing(0f, "LINEAR"), 0.0001f)
         assertEquals(1f, ProjectRuntime.applyEasing(1f, "EASE_IN_OUT"), 0.0001f)
