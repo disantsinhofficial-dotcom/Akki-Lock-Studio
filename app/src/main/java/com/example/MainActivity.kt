@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
                         getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
                             .edit()
                             .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, layerAdapter.toJson(currentLayers))
+                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_GLOBALS, encodeWallpaperGlobals(document?.globals ?: emptyList()))
                             .apply()
                         selectedProjectId = project.id
                         currentScreen = "editor"
@@ -120,7 +121,19 @@ class MainActivity : ComponentActivity() {
                             updatedAt = System.currentTimeMillis()
                         )
                         currentProject = updated
+                        getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
+                            .edit()
+                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_GLOBALS, encodeWallpaperGlobals(newGlobals))
+                            .apply()
                         lifecycleScope.launch { dao.updateProject(updated) }
+                    }
+
+                    fun encodeWallpaperGlobals(globals: List<ProjectGlobal>): String {
+                        val array = org.json.JSONArray()
+                        globals.forEach { global ->
+                            array.put(org.json.JSONObject().put("name", global.name).put("value", global.value).put("formula", global.formula))
+                        }
+                        return array.toString()
                     }
 
                     fun saveCurrentProjectLayers(newLayers: List<LayerModel>) {
