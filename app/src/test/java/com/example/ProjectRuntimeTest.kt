@@ -28,6 +28,24 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun supportsMathFunctionsConstantsAndPowerPrecedence() {
+        assertEquals(8.0, ProjectRuntime.evaluateFormula("2^3", emptyMap())!!, 0.0001)
+        assertEquals(512.0, ProjectRuntime.evaluateFormula("2^3^2", emptyMap())!!, 0.0001)
+        assertEquals(7.0, ProjectRuntime.evaluateFormula("1 + max(2, 3) * 2", emptyMap())!!, 0.0001)
+        assertEquals(3.0, ProjectRuntime.evaluateFormula("sqrt(9) + abs(-0)", emptyMap())!!, 0.0001)
+        assertEquals(75.0, ProjectRuntime.evaluateFormula("clamp(battery * 1.5, 0, 100)", mapOf("battery" to 50.0))!!, 0.0001)
+        assertEquals(Math.PI, ProjectRuntime.evaluateFormula("pi", emptyMap())!!, 0.0001)
+    }
+
+    @Test
+    fun rejectsMalformedFunctionsAndNonFiniteResults() {
+        assertNull(ProjectRuntime.evaluateFormula("sqrt(-1)", emptyMap()))
+        assertNull(ProjectRuntime.evaluateFormula("unknown(2)", emptyMap()))
+        assertNull(ProjectRuntime.evaluateFormula("1e999", emptyMap()))
+        assertNull(ProjectRuntime.evaluateFormula("clamp(1, 3, 2)", emptyMap()))
+    }
+
+    @Test
     fun rejectsUnknownNamesAndDivisionByZero() {
         assertNull(ProjectRuntime.evaluateFormula("missing + 1", emptyMap()))
         assertNull(ProjectRuntime.evaluateFormula("10 / 0", emptyMap()))
