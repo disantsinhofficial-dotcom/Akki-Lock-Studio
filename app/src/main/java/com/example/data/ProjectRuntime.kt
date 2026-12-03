@@ -50,13 +50,36 @@ object ProjectRuntime {
         val right = track[rightIndex]
         val span = (right.timeMs - left.timeMs).coerceAtLeast(1L)
         var t = (timeMs - left.timeMs).toFloat() / span.toFloat()
-        t = when (right.easing.uppercase()) {
+        t = applyEasing(t, right.easing)
+        return left.value + (right.value - left.value) * t
+    }
+
+    /** Deterministic easing curves shared by editor preview and wallpaper rendering. */
+    fun applyEasing(progress: Float, easing: String): Float {
+        val t = progress.coerceIn(0f, 1f)
+        return when (easing.uppercase()) {
             "EASE_IN" -> t * t
             "EASE_OUT" -> 1f - (1f - t) * (1f - t)
             "EASE_IN_OUT" -> if (t < 0.5f) 2f * t * t else 1f - (-2f * t + 2f).let { it * it } / 2f
+            "CUBIC_BEZIER" -> {
+                // Smoothstep-equivalent cubic Bezier with endpoints (0,0) and (1,1).
+                t * t * (3f - 2f * t)
+            }
+            "BOUNCE" -> {
+                val n = 7.5625f
+                val d = 2.75f
+                when {
+                    t < 1f / d -> n * t * t
+                    t < 2f / d -> { val x = t - 1.5f / d; n * x * x + 0.75f }
+                    t < 2.5f / d -> { val x = t - 2.25f / d; n * x * x + 0.9375f }
+                    else -> { val x = t - 2.625f / d; n * x * x + 0.984375f }
+                }
+            }
+            "ELASTIC" -> if (t == 0f || t == 1f) t else
+                (-(2.0.pow(10.0 * t - 10.0) * kotlin.math.sin((t * 10.0 - 10.75) * (2.0 * Math.PI / 3.0)))).toFloat()
+                    .coerceIn(-0.08f, 1.08f)
             else -> t
         }
-        return left.value + (right.value - left.value) * t
     }
 
     private class FormulaParser(private val source: String, private val globals: Map<String, Double>) {
