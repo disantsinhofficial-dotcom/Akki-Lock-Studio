@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AnimationType
 import com.example.data.GroupLayout
+import com.example.data.SnapLayout
+import com.example.data.SnapGuides
 import com.example.data.LayerModel
 import com.example.data.LayerType
 import kotlin.math.roundToInt
@@ -130,6 +132,10 @@ fun EditorScreen(
     var background by remember { mutableStateOf(Color(0xFF303030)) }
     var showProperties by remember { mutableStateOf(false) }
     var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var gridSnapEnabled by remember { mutableStateOf(true) }
+    var alignmentGuidesEnabled by remember { mutableStateOf(true) }
+    var gridSize by remember { mutableIntStateOf(10) }
+    var activeSnapGuides by remember { mutableStateOf(SnapGuides()) }
     var copiedLayers by remember { mutableStateOf<List<LayerModel>>(emptyList()) }
     var keyframeProperty by remember { mutableStateOf("alpha") }
     var animationPlayheadMs by remember { mutableLongStateOf(0L) }
@@ -326,6 +332,29 @@ fun EditorScreen(
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
                             )
                         }
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                            if (gridSnapEnabled) {
+                                val step = gridSize.coerceAtLeast(2).toFloat()
+                                var x = 0f
+                                while (x <= size.width) {
+                                    drawLine(Color.White.copy(alpha = 0.10f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 0.5f)
+                                    x += step
+                                }
+                                var y = 0f
+                                while (y <= size.height) {
+                                    drawLine(Color.White.copy(alpha = 0.10f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.5f)
+                                    y += step
+                                }
+                            }
+                            activeSnapGuides.vertical.forEach { guide ->
+                                val px = guide / 320f * size.width
+                                drawLine(Color(0xFF80CBC4), androidx.compose.ui.geometry.Offset(px, 0f), androidx.compose.ui.geometry.Offset(px, size.height), 2f)
+                            }
+                            activeSnapGuides.horizontal.forEach { guide ->
+                                val py = guide / 640f * size.height
+                                drawLine(Color(0xFF80CBC4), androidx.compose.ui.geometry.Offset(0f, py), androidx.compose.ui.geometry.Offset(size.width, py), 2f)
+                            }
+                        }
                         layers.forEach { layer ->
                             if (!layer.isHidden) {
                                 val isSelected = layer.id == selectedId
@@ -348,7 +377,10 @@ fun EditorScreen(
                                             selectedId = layer.id
                                         }
                                         .pointerInput(layer.id, layer.x, layer.y, layer.isLocked) {
-                                            detectDragGestures { change, drag ->
+                                            detectDragGestures(
+                                                onDragEnd = { activeSnapGuides = SnapGuides() },
+                                                onDragCancel = { activeSnapGuides = SnapGuides() }
+                                            ) { change, drag ->
                                                 change.consume()
                                                 selectedId = layer.id
                                                 if (!layer.isLocked) {
@@ -360,10 +392,22 @@ fun EditorScreen(
                                                         layer.groupId.isNotBlank() -> layers.filter { it.groupId == layer.groupId && !it.isLocked }
                                                         else -> listOf(layer)
                                                     }
+                                                    val movingIds = moving.map { it.id }.toSet()
+                                                    val snap = SnapLayout.snapTranslation(
+                                                        moving = moving,
+                                                        deltaX = dx,
+                                                        deltaY = dy,
+                                                        others = layers.filter { it.id !in movingIds && !it.isHidden },
+                                                        gridSize = gridSize.toFloat(),
+                                                        threshold = 6f,
+                                                        snapToGrid = gridSnapEnabled,
+                                                        snapToObjects = alignmentGuidesEnabled
+                                                    )
+                                                    activeSnapGuides = snap.guides
                                                     moving.forEach { member ->
                                                         onUpdateLayer(member.copy(
-                                                            x = (member.x + dx).coerceIn(0f, (320f - member.width).coerceAtLeast(0f)),
-                                                            y = (member.y + dy).coerceIn(0f, (640f - member.height).coerceAtLeast(0f))
+                                                            x = (member.x + snap.deltaX).coerceIn(0f, (320f - member.width).coerceAtLeast(0f)),
+                                                            y = (member.y + snap.deltaY).coerceIn(0f, (640f - member.height).coerceAtLeast(0f))
                                                         ))
                                                     }
                                                 }
@@ -440,6 +484,24 @@ fun EditorScreen(
                 Column(Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 225.dp).padding(horizontal = 12.dp, vertical = 7.dp)) {
                     when (activeTab) {
                         EditorTab.ITEMS -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Grid", color = Color(0xFFE6E6E6), fontSize = 10.sp)
+                                Switch(checked = gridSnapEnabled, onCheckedChange = { gridSnapEnabled = it }, modifier = Modifier.height(28.dp))
+                                Text("Guides", color = Color(0xFFE6E6E6), fontSize = 10.sp)
+                                Switch(checked = alignmentGuidesEnabled, onCheckedChange = { alignmentGuidesEnabled = it }, modifier = Modifier.height(28.dp))
+                                Text(gridSize.toString() + "px", color = Color.Gray, fontSize = 9.sp)
+                                Slider(
+                                    value = gridSize.toFloat(),
+                                    onValueChange = { gridSize = it.roundToInt().coerceIn(4, 32) },
+                                    valueRange = 4f..32f,
+                                    steps = 6,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("ITEMS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 Text(layers.size.toString() + " objects", color = Color.Gray, fontSize = 10.sp)
