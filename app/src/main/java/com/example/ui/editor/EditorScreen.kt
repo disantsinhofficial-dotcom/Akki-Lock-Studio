@@ -309,7 +309,7 @@ fun EditorScreen(
                                         )
                                     }
                                     when (layer.type) {
-                                        LayerType.TEXT -> Text(layer.textContent, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, fontWeight = FontWeight.Bold)
+                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> Text(layer.textContent, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, fontWeight = FontWeight.Bold)
                                         LayerType.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
@@ -534,20 +534,34 @@ fun EditorScreen(
                     Text("Reverse animation", color = Color.White)
                 }
                 OutlinedTextField(value = selected.progressValue.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(progressValue = v.coerceIn(0f, selected.progressMax))) } }, label = { Text("Progress value") })
+                if (selected.type == LayerType.MORPHING_TEXT) {
+                    OutlinedTextField(value = selected.morphingCurveDegrees.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(morphingCurveDegrees = v.coerceIn(-180f, 180f))) } }, label = { Text("Curve angle (-180 to 180)") })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = selected.morphingFlip, onCheckedChange = { onUpdateLayer(selected.copy(morphingFlip = it)) })
+                        Text("Flip text", color = Color.White)
+                    }
+                }
+                if (selected.type == LayerType.SERIES) {
+                    OutlinedTextField(value = selected.seriesSource, onValueChange = { onUpdateLayer(selected.copy(seriesSource = it.uppercase())) }, label = { Text("Source: DATE / TIME / BATTERY") })
+                    OutlinedTextField(value = selected.seriesFormat, onValueChange = { onUpdateLayer(selected.copy(seriesFormat = it)) }, label = { Text("Date/time format (e.g. HH:mm)") })
+                }
+                if (selected.type == LayerType.COMPONENT) {
+                    OutlinedTextField(value = selected.componentKind, onValueChange = { onUpdateLayer(selected.copy(componentKind = it.uppercase())) }, label = { Text("Component: BATTERY / CLOCK / MUSIC") })
+                }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
     }
 
     if (showAddDialog) {
         val options = listOf(
-            Triple("Komponent", "Add a prebuilt reusable component (signal indicators, battery icons...) or create your own", LayerType.TEXT),
+            Triple("Komponent", "Add a configurable reusable system component", LayerType.COMPONENT),
             Triple("Text", "This item allows you to enter any text, choose examples or create your own string using available functions", LayerType.TEXT),
             Triple("Shape", "Create a rectangle, a circle etc and fill them with colors, gradients and more", LayerType.SHAPE_RECT),
             Triple("Image", "A simple object holding a static picture", LayerType.IMAGE),
             Triple("Icon", "Scalable vector icon object", LayerType.ICON),
             Triple("Progress", "Progress bar with adjustable value", LayerType.PROGRESS),
-            Triple("Morphing Text", "Single line text with transformations like curving and flipping", LayerType.TEXT),
-            Triple("Series", "Customizable series for dates, time, battery and more with multiple style configurations", LayerType.TEXT),
+            Triple("Morphing Text", "Text with curve and flip transformation settings", LayerType.MORPHING_TEXT),
+            Triple("Series", "Live date, time and battery values with custom format", LayerType.SERIES),
             Triple("Overlap Group", "Group container for selected objects", LayerType.GROUP_OVERLAP),
             Triple("Stack Group", "Horizontal or vertical stack container", LayerType.GROUP_STACK),
             Triple("Animated Image", "A simple object holding an animated picture (eg GIFs)", LayerType.GIF)
@@ -591,7 +605,9 @@ fun EditorScreen(
                                             y = 100f,
                                             width = if (type == LayerType.SHAPE_CIRCLE) 100f else 200f,
                                             height = if (type == LayerType.SHAPE_CIRCLE) 100f else 64f,
-                                            textContent = if (type == LayerType.TEXT) "Edit text" else option.first
+                                            textContent = if (type == LayerType.TEXT || type == LayerType.MORPHING_TEXT) "Edit text" else option.first,
+                                            componentKind = if (type == LayerType.COMPONENT) "BATTERY" else "BATTERY",
+                                            seriesSource = if (type == LayerType.SERIES) "DATE" else "DATE"
                                         ))
                                         showAddDialog = false
                                     },
