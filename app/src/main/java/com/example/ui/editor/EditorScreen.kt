@@ -359,11 +359,18 @@ fun EditorScreen(
                                 }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.GroupRemove, "Ungroup selected", tint = Color.White) }
                                 IconButton(onClick = {
                                     if (groupSelection.size > 1) {
-                                        val group = "stack_" + System.nanoTime()
+                                        val group = "stack_v_" + System.nanoTime()
                                         layers.filter { it.id in groupSelection }.forEach { onUpdateLayer(it.copy(groupId = group, groupOrientation = "VERTICAL")) }
                                         groupSelection = emptySet()
                                     }
-                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Storage, "Stack selected vertically", tint = Color.White) }
+                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.VerticalAlignCenter, "Stack selected vertically", tint = Color.White) }
+                                IconButton(onClick = {
+                                    if (groupSelection.size > 1) {
+                                        val group = "stack_h_" + System.nanoTime()
+                                        layers.filter { it.id in groupSelection }.forEach { onUpdateLayer(it.copy(groupId = group, groupOrientation = "HORIZONTAL")) }
+                                        groupSelection = emptySet()
+                                    }
+                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.HorizontalDistribute, "Stack selected horizontally", tint = Color.White) }
                                 IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = Color(0xFFE6E6E6)) }
                                 IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.List, "Layers", tint = Color.White) }
                             }
@@ -401,6 +408,22 @@ fun EditorScreen(
                                     Text("Scale", color = Color.Gray, fontSize = 10.sp)
                                     Slider(value = selected.scale.coerceIn(0.25f, 3f), onValueChange = { onUpdateLayer(selected.copy(scale = it)) }, valueRange = 0.25f..3f, modifier = Modifier.weight(1f))
                                     Text((selected.scale * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
+                                }
+                                if (selected.groupId.isNotBlank() && selected.groupOrientation.uppercase() in setOf("VERTICAL", "HORIZONTAL")) {
+                                    val groupMembers = layers.filter { it.groupId == selected.groupId }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Stack gap", color = Color.Gray, fontSize = 10.sp)
+                                        Slider(
+                                            value = selected.groupSpacing.coerceIn(0f, 100f),
+                                            onValueChange = { spacing ->
+                                                groupMembers.forEach { member -> onUpdateLayer(member.copy(groupSpacing = spacing)) }
+                                            },
+                                            valueRange = 0f..100f,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(selected.groupSpacing.roundToInt().toString() + "px", color = Color(0xFFE6E6E6), fontSize = 10.sp)
+                                    }
+                                    Text(if (selected.groupOrientation == "VERTICAL") "Vertical stack" else "Horizontal stack", color = Color.Gray, fontSize = 9.sp)
                                 }
                             }
                         }
