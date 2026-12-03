@@ -47,6 +47,13 @@ import com.example.data.AnimationType
 import com.example.data.LayerModel
 import com.example.data.LayerType
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+private data class EditorHistorySnapshot(
+    val layers: List<LayerModel>,
+    val globals: List<ProjectGlobal>,
+    val canvas: ProjectCanvas
+)
 
 private enum class EditorTab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     ITEMS("Items", Icons.Default.Layers),
@@ -71,6 +78,48 @@ fun EditorScreen(
     onUpdateCanvas: (ProjectCanvas) -> Unit,
     onBack: () -> Unit
 ) {
+    var history by remember { mutableStateOf(listOf<EditorHistorySnapshot>()) }
+    var historyCursor by remember { mutableIntStateOf(-1) }
+    var skipHistoryCapture by remember { mutableStateOf(false) }
+
+    LaunchedEffect(layers, globals, canvas) {
+        delay(300)
+        val snapshot = EditorHistorySnapshot(layers.toList(), globals.toList(), canvas)
+        if (skipHistoryCapture) {
+            skipHistoryCapture = false
+        } else if (history.getOrNull(historyCursor) != snapshot) {
+            val next = (history.take(historyCursor + 1) + snapshot).takeLast(80)
+            history = next
+            historyCursor = next.lastIndex
+        }
+    }
+
+    fun restoreHistory(snapshot: EditorHistorySnapshot) {
+        skipHistoryCapture = true
+        onReplaceLayers(snapshot.layers)
+        onUpdateGlobals(snapshot.globals)
+        onUpdateCanvas(snapshot.canvas)
+        selectedId = snapshot.layers.firstOrNull()?.id
+    }
+
+    fun undo() {
+        if (historyCursor > 0) {
+            val target = historyCursor - 1
+            val snapshot = history[target]
+            historyCursor = target
+            restoreHistory(snapshot)
+        }
+    }
+
+    fun redo() {
+        if (historyCursor < history.lastIndex) {
+            val target = historyCursor + 1
+            val snapshot = history[target]
+            historyCursor = target
+            restoreHistory(snapshot)
+        }
+    }
+
     var selectedId by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableStateOf(EditorTab.ITEMS) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -137,6 +186,8 @@ fun EditorScreen(
                 title = { Column { Text(projectName, fontSize = 16.sp, fontWeight = FontWeight.Bold); Text("LOCK SCREEN EDITOR", fontSize = 9.sp, color = Color(0xFFE6E6E6), letterSpacing = 1.4.sp) } },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") } },
                 actions = {
+                    IconButton(onClick = { undo() }, enabled = historyCursor > 0) { Icon(Icons.Default.Undo, "Undo", tint = if (historyCursor > 0) Color(0xFFE6E6E6) else Color.Gray) }
+                    IconButton(onClick = { redo() }, enabled = historyCursor < history.lastIndex) { Icon(Icons.Default.Redo, "Redo", tint = if (historyCursor < history.lastIndex) Color(0xFFE6E6E6) else Color.Gray) }
                     IconButton(onClick = { zoom = (zoom - 0.1f).coerceAtLeast(0.5f) }) { Icon(Icons.Default.ZoomOut, "Zoom out") }
                     Text((zoom * 100).roundToInt().toString() + "%", color = Color(0xFFE6E6E6), fontSize = 10.sp)
                     IconButton(onClick = { zoom = (zoom + 0.1f).coerceAtMost(1.5f) }) { Icon(Icons.Default.ZoomIn, "Zoom in") }
