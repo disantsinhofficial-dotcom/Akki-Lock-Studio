@@ -19,6 +19,14 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun repeatCountAllowsAdditionalCyclesAndZeroLoopsForever() {
+        assertEquals(false, ProjectRuntime.shouldStopAnimation(true, 1, 1))
+        assertEquals(true, ProjectRuntime.shouldStopAnimation(true, 1, 2))
+        assertEquals(false, ProjectRuntime.shouldStopAnimation(true, 0, 100))
+        assertEquals(true, ProjectRuntime.shouldStopAnimation(false, 0, 0))
+    }
+
+    @Test
     fun interpolatesKeyframesWithEasing() {
         val frames = listOf(
             AnimationKeyframe(0L, "alpha", 0f, "LINEAR"),
