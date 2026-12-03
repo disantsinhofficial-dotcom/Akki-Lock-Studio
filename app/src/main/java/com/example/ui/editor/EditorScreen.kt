@@ -867,6 +867,35 @@ fun EditorScreen(
                                             )
                                         }
                                     }
+                                    if (editingFrame.easing.equals("CUBIC_BEZIER", true)) {
+                                        listOf(
+                                            "X1" to editingFrame.bezierX1,
+                                            "Y1" to editingFrame.bezierY1,
+                                            "X2" to editingFrame.bezierX2,
+                                            "Y2" to editingFrame.bezierY2
+                                        ).forEach { (label, value) ->
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(label, color = Color.Gray, fontSize = 9.sp, modifier = Modifier.width(24.dp))
+                                                Slider(
+                                                    value = value,
+                                                    onValueChange = { next ->
+                                                        val changed = when (label) {
+                                                            "X1" -> editingFrame.copy(bezierX1 = next)
+                                                            "Y1" -> editingFrame.copy(bezierY1 = next)
+                                                            "X2" -> editingFrame.copy(bezierX2 = next)
+                                                            else -> editingFrame.copy(bezierY2 = next)
+                                                        }
+                                                        onUpdateLayer(layer.copy(keyframes = layer.keyframes.map { frame ->
+                                                            if (frame.property.equals(editingFrame.property, true) && frame.timeMs == editingFrame.timeMs) changed else frame
+                                                        }))
+                                                    },
+                                                    valueRange = if (label.startsWith("X")) 0f..1f else -2f..2f,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text("%.2f".format(value), color = Color.LightGray, fontSize = 8.sp)
+                                            }
+                                        }
+                                    }
                                     Text("EASING CURVE • ${editingFrame.easing.replace("_", " ")}", color = Color.Gray, fontSize = 9.sp)
                                     Canvas(
                                         modifier = Modifier.fillMaxWidth().height(104.dp)
@@ -876,7 +905,11 @@ fun EditorScreen(
                                         val inset = 12.dp.toPx()
                                         val graphWidth = (size.width - inset * 2f).coerceAtLeast(1f)
                                         val graphHeight = (size.height - inset * 2f).coerceAtLeast(1f)
-                                        val samples = ProjectRuntime.easingSamples(editingFrame.easing, 51)
+                                        val samples = ProjectRuntime.easingSamples(
+                                            editingFrame.easing, 51,
+                                            editingFrame.bezierX1, editingFrame.bezierY1,
+                                            editingFrame.bezierX2, editingFrame.bezierY2
+                                        )
                                         val path = Path()
                                         samples.forEachIndexed { index, sample ->
                                             val x = inset + sample.first * graphWidth
