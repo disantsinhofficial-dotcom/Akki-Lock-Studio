@@ -814,7 +814,7 @@ fun EditorScreen(
                                     )
                                     Text("Easing", color = Color.Gray, fontSize = 10.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                                        listOf("LINEAR", "EASE_IN", "EASE_OUT", "EASE_IN_OUT").forEach { easing ->
+                                        listOf("LINEAR", "EASE_IN", "EASE_OUT", "EASE_IN_OUT", "CUBIC_BEZIER", "BOUNCE", "ELASTIC").forEach { easing ->
                                             FilterChip(
                                                 selected = editingFrame.easing.equals(easing, true),
                                                 onClick = {
