@@ -129,6 +129,8 @@ fun EditorScreen(
     var background by remember { mutableStateOf(Color(0xFF303030)) }
     var showProperties by remember { mutableStateOf(false) }
     var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var keyframeProperty by remember { mutableStateOf("alpha") }
+    var animationPlayheadMs by remember { mutableLongStateOf(0L) }
     var backgroundAssetPath by remember(canvas.backgroundAssetPath) { mutableStateOf(canvas.backgroundAssetPath) }
     background = remember(canvas.backgroundColor) { runCatching { Color(android.graphics.Color.parseColor(canvas.backgroundColor)) }.getOrDefault(Color(0xFF303030)) }
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -524,6 +526,37 @@ fun EditorScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(checked = layer.animationLoop, onCheckedChange = { onUpdateLayer(layer.copy(animationLoop = it)) })
                                     Text("Loop", color = Color.White, fontSize = 11.sp)
+                                }
+                                Text("KEYFRAME TRACK", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf("x", "y", "scale", "alpha", "rotation").forEach { property ->
+                                        FilterChip(selected = keyframeProperty == property, onClick = { keyframeProperty = property }, label = { Text(property.uppercase(), fontSize = 9.sp) })
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Time ${animationPlayheadMs}ms", color = Color.Gray, fontSize = 10.sp)
+                                    Slider(value = animationPlayheadMs.coerceIn(0L, layer.animationDuration.coerceAtLeast(1L)).toFloat(), onValueChange = { animationPlayheadMs = it.toLong() }, valueRange = 0f..layer.animationDuration.coerceAtLeast(1L).toFloat(), modifier = Modifier.weight(1f))
+                                }
+                                val currentTrackValue = when (keyframeProperty) {
+                                    "x" -> layer.x
+                                    "y" -> layer.y
+                                    "scale" -> layer.scale
+                                    "alpha" -> layer.alpha
+                                    else -> layer.rotation
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Value: ${"%.2f".format(currentTrackValue)}", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = {
+                                        val frame = AnimationKeyframe(animationPlayheadMs, keyframeProperty, currentTrackValue, "LINEAR")
+                                        val updated = (layer.keyframes.filterNot { it.property.equals(keyframeProperty, true) && it.timeMs == animationPlayheadMs } + frame).sortedBy { it.timeMs }
+                                        onUpdateLayer(layer.copy(keyframes = updated))
+                                    }) { Text("Add keyframe") }
+                                }
+                                layer.keyframes.filter { it.property.equals(keyframeProperty, true) }.sortedBy { it.timeMs }.forEach { frame ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${frame.timeMs}ms  ${"%.2f".format(frame.value)}  ${frame.easing}", color = Color.Gray, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { onUpdateLayer(layer.copy(keyframes = layer.keyframes.filterNot { it.property.equals(frame.property, true) && it.timeMs == frame.timeMs })) }) { Text("Remove") }
+                                    }
                                 }
                             }
                         }
