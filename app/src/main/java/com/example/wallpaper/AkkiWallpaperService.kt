@@ -287,6 +287,7 @@ class AkkiWallpaperService : WallpaperService() {
             paint.alpha = (animatedAlpha.coerceIn(0f, 1f) * 255f * animation.alpha).toInt().coerceIn(0, 255)
             paint.color = color
             paint.style = Paint.Style.FILL
+            LayerStyleRenderer.preparePaint(paint, layer, animatedBounds, color, paint.alpha)
             val globals = projectGlobals(projectLayers())
 
             when (type) {
@@ -295,8 +296,11 @@ class AkkiWallpaperService : WallpaperService() {
                     drawGif(canvas, layer.optString("assetPath", ""), animatedBounds)
                     currentGifLayer = null
                 }
-                "SHAPE_RECT" -> canvas.drawRect(animatedBounds, paint)
-                "SHAPE_CIRCLE" -> canvas.drawOval(animatedBounds, paint)
+                "SHAPE_RECT" -> LayerStyleRenderer.drawRectangle(canvas, animatedBounds, layer, paint)
+                "SHAPE_CIRCLE" -> {
+                    canvas.drawOval(animatedBounds, paint)
+                    LayerStyleRenderer.drawShapeBorder(canvas, animatedBounds, layer, paint, oval = true)
+                }
                 "MORPHING_TEXT" -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.textAlign = Paint.Align.CENTER
@@ -401,7 +405,12 @@ class AkkiWallpaperService : WallpaperService() {
                         android.graphics.Typeface.NORMAL
                     )
                     val text = layer.optString("textContent", layer.optString("name", ""))
-                    canvas.drawText(text, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                    val textX = when (paint.textAlign) {
+                        Paint.Align.CENTER -> animatedBounds.centerX()
+                        Paint.Align.RIGHT -> animatedBounds.right
+                        else -> animatedBounds.left
+                    }
+                    canvas.drawText(text, textX, animatedBounds.top + paint.textSize, paint)
                 }
             }
             canvas.restoreToCount(save)
