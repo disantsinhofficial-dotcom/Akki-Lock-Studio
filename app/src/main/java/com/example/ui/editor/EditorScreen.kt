@@ -363,7 +363,7 @@ fun EditorScreen(
                                         layers.filter { it.id in groupSelection }.forEach { onUpdateLayer(it.copy(groupId = group, groupOrientation = "VERTICAL")) }
                                         groupSelection = emptySet()
                                     }
-                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.ViewStream, "Stack selected vertically", tint = Color.White) }
+                                }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Storage, "Stack selected vertically", tint = Color.White) }
                                 IconButton(onClick = { showAddDialog = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.AddCircle, "Add", tint = Color(0xFFE6E6E6)) }
                                 IconButton(onClick = { showLayers = !showLayers }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.List, "Layers", tint = Color.White) }
                             }
