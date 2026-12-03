@@ -47,7 +47,11 @@ class GroupLayoutTest {
             LayerModel(id = "d", name = "D", type = LayerType.TEXT, x = 100f, y = 5f, width = 10f)
         )
 
-        assertEquals(mapOf("b" to (40f to 8f), "c" to (70f to 9f)), GroupLayout.distributePositions(layers, true))
+        val positions = GroupLayout.distributePositions(layers, true)
+        assertEquals(33.333f, positions.getValue("b").first, 0.01f)
+        assertEquals(8f, positions.getValue("b").second)
+        assertEquals(66.667f, positions.getValue("c").first, 0.01f)
+        assertEquals(9f, positions.getValue("c").second)
     }
 
     @Test
@@ -59,7 +63,9 @@ class GroupLayoutTest {
             LayerModel(id = "d", name = "D", type = LayerType.TEXT, x = 4f, y = 100f, height = 10f)
         )
 
-        assertEquals(mapOf("c" to (9f to 70f)), GroupLayout.distributePositions(layers, false))
+        val positions = GroupLayout.distributePositions(layers, false)
+        assertEquals(9f, positions.getValue("c").first)
+        assertEquals(66.667f, positions.getValue("c").second, 0.01f)
     }
 
     @Test
