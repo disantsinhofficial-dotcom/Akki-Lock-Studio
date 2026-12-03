@@ -170,8 +170,8 @@ fun EditorScreen(
         val top = targets.minOf { it.y }
         val right = targets.maxOf { it.x + it.width }
         val bottom = targets.maxOf { it.y + it.height }
-        val centerX = targets.map { it.x + it.width / 2f }.average().toFloat()
-        val centerY = targets.map { it.y + it.height / 2f }.average().toFloat()
+        val centerX = (left + right) / 2f
+        val centerY = (top + bottom) / 2f
         targets.filterNot { it.isLocked }.forEach { layer ->
             val next = when (mode) {
                 "LEFT" -> layer.copy(x = left)
