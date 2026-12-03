@@ -39,6 +39,39 @@ class GroupLayoutTest {
     }
 
     @Test
+    fun horizontalDistributionKeepsAnchorsAndEvenlySpacesInteriorItems() {
+        val layers = listOf(
+            LayerModel(id = "a", name = "A", type = LayerType.TEXT, x = 0f, y = 5f, width = 10f),
+            LayerModel(id = "b", name = "B", type = LayerType.TEXT, x = 20f, y = 8f, width = 10f),
+            LayerModel(id = "c", name = "C", type = LayerType.TEXT, x = 60f, y = 9f, width = 10f),
+            LayerModel(id = "d", name = "D", type = LayerType.TEXT, x = 100f, y = 5f, width = 10f)
+        )
+
+        assertEquals(mapOf("b" to (40f to 8f), "c" to (70f to 9f)), GroupLayout.distributePositions(layers, true))
+    }
+
+    @Test
+    fun verticalDistributionPreservesLockedInteriorItems() {
+        val layers = listOf(
+            LayerModel(id = "a", name = "A", type = LayerType.TEXT, x = 4f, y = 0f, height = 10f),
+            LayerModel(id = "b", name = "B", type = LayerType.TEXT, x = 7f, y = 20f, height = 10f, isLocked = true),
+            LayerModel(id = "c", name = "C", type = LayerType.TEXT, x = 9f, y = 50f, height = 10f),
+            LayerModel(id = "d", name = "D", type = LayerType.TEXT, x = 4f, y = 100f, height = 10f)
+        )
+
+        assertEquals(mapOf("c" to (9f to 70f)), GroupLayout.distributePositions(layers, false))
+    }
+
+    @Test
+    fun distributionRequiresAtLeastThreeItems() {
+        val layers = listOf(
+            LayerModel(id = "a", name = "A", type = LayerType.TEXT, x = 0f),
+            LayerModel(id = "b", name = "B", type = LayerType.TEXT, x = 20f)
+        )
+        assertTrue(GroupLayout.distributePositions(layers, true).isEmpty())
+    }
+
+    @Test
     fun negativeSpacingIsClampedToZero() {
         val first = LayerModel(id = "a", name = "A", type = LayerType.TEXT, x = 0f, y = 0f, width = 10f, groupId = "g", groupOrientation = "HORIZONTAL", groupSpacing = -8f)
         val second = first.copy(id = "b", width = 5f)
