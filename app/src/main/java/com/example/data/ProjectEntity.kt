@@ -65,7 +65,12 @@ data class LayerModel(
     val animationTrigger: String = "ALWAYS",
     val keyframes: List<AnimationKeyframe> = emptyList(),
     val globalName: String = "",
-    val formula: String = ""
+    val formula: String = "",
+    val morphingCurveDegrees: Float = 0f,
+    val morphingFlip: Boolean = false,
+    val seriesSource: String = "DATE",
+    val seriesFormat: String = "dd MMM yyyy",
+    val componentKind: String = "BATTERY"
 )
 
 data class AnimationKeyframe(
@@ -77,7 +82,7 @@ data class AnimationKeyframe(
 
 enum class LayerType {
     TEXT, SHAPE_RECT, SHAPE_CIRCLE, IMAGE, GIF, LOTTIE, CLOCK, WEATHER, BATTERY, MUSIC,
-    PROGRESS, GROUP_OVERLAP, GROUP_STACK, ICON
+    PROGRESS, GROUP_OVERLAP, GROUP_STACK, ICON, MORPHING_TEXT, SERIES, COMPONENT
 }
 
 enum class AnimationType {
