@@ -29,6 +29,7 @@ import java.io.File
 import com.example.data.TouchAction
 import com.example.data.ProjectGlobal
 import com.example.data.ProjectDocument
+import com.example.data.ProjectCanvas
 import com.example.data.ProjectBundleCodec
 import com.example.data.AnimationKeyframe
 import com.example.data.ProjectRuntime
@@ -66,6 +67,8 @@ fun EditorScreen(
     onReplaceLayers: (List<LayerModel>) -> Unit,
     globals: List<ProjectGlobal>,
     onUpdateGlobals: (List<ProjectGlobal>) -> Unit,
+    canvas: ProjectCanvas,
+    onUpdateCanvas: (ProjectCanvas) -> Unit,
     onBack: () -> Unit
 ) {
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -76,7 +79,8 @@ fun EditorScreen(
     var background by remember { mutableStateOf(Color(0xFF303030)) }
     var showProperties by remember { mutableStateOf(false) }
     var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var backgroundAssetPath by remember { mutableStateOf("") }
+    var backgroundAssetPath by remember(canvas.backgroundAssetPath) { mutableStateOf(canvas.backgroundAssetPath) }
+    background = remember(canvas.backgroundColor) { runCatching { Color(android.graphics.Color.parseColor(canvas.backgroundColor)) }.getOrDefault(Color(0xFF303030)) }
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
@@ -86,6 +90,7 @@ fun EditorScreen(
             val target = File(dir, "background_" + System.currentTimeMillis() + ".img")
             context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
             backgroundAssetPath = target.absolutePath
+            onUpdateCanvas(canvas.copy(backgroundAssetPath = backgroundAssetPath))
             wallpaperPrefs.edit().putString("background_asset", backgroundAssetPath).apply()
         }
     }
@@ -104,7 +109,7 @@ fun EditorScreen(
     val selected = layers.firstOrNull { it.id == selectedId }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) runCatching {
-            val document = ProjectDocument(layers = layers, globals = globals)
+            val document = ProjectDocument(layers = layers, globals = globals, canvas = canvas)
             context.contentResolver.openOutputStream(uri)?.let { output ->
                 ProjectBundleCodec.write(document, context.filesDir, output)
             }
@@ -118,6 +123,9 @@ fun EditorScreen(
             } ?: error("Could not read project archive")
             onReplaceLayers(imported.layers)
             onUpdateGlobals(imported.globals)
+            onUpdateCanvas(imported.canvas)
+            backgroundAssetPath = imported.canvas.backgroundAssetPath
+            wallpaperPrefs.edit().putString("background_asset", imported.canvas.backgroundAssetPath).apply()
             selectedId = imported.layers.firstOrNull()?.id
         }
     }
@@ -281,6 +289,9 @@ fun EditorScreen(
                                 listOf(Color(0xFF10131D), Color(0xFF424242), Color(0xFF505050), Color(0xFF202020), Color.Black).forEach { swatch ->
                                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(swatch).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).clickable {
                                         background = swatch
+                                        val colorHex = "#%08X".format(swatch.value.toLong().toInt())
+                                        onUpdateCanvas(canvas.copy(backgroundColor = colorHex, backgroundAssetPath = ""))
+                                        backgroundAssetPath = ""
                                         wallpaperPrefs.edit().putInt("background_color", swatch.value.toLong().toInt()).remove("background_asset").apply()
                                     })
                                 }
