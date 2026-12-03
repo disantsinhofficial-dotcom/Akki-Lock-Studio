@@ -78,6 +78,7 @@ fun EditorScreen(
     onUpdateCanvas: (ProjectCanvas) -> Unit,
     onBack: () -> Unit
 ) {
+    var selectedId by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(listOf<EditorHistorySnapshot>()) }
     var historyCursor by remember { mutableIntStateOf(-1) }
     var skipHistoryCapture by remember { mutableStateOf(false) }
@@ -120,7 +121,6 @@ fun EditorScreen(
         }
     }
 
-    var selectedId by remember { mutableStateOf<String?>(null) }
     var activeTab by remember { mutableStateOf(EditorTab.ITEMS) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
