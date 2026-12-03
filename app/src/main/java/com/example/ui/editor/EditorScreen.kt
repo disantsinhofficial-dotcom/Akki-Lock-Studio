@@ -529,7 +529,7 @@ fun EditorScreen(
                                     IconButton(onClick = { onUpdateGlobals(globals.filterNot { it.name == global.name }) }) { Icon(Icons.Default.DeleteOutline, "Delete global", tint = Color.LightGray) }
                                 }
                                 OutlinedTextField(value = global.formula, onValueChange = { formula -> onUpdateGlobals(globals.map { if (it.name == global.name) it.copy(formula = formula) else it }) }, label = { Text("Formula (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                val numericGlobals = globals.mapNotNull { it.value.toDoubleOrNull()?.let { value -> global.name to value } }.toMap()
+                                val numericGlobals = ProjectRuntime.resolveGlobals(globals.associate { it.name to (it.value to it.formula) })
                                 val preview = ProjectRuntime.evaluateFormula(global.formula, numericGlobals)
                                 if (global.formula.isNotBlank()) Text("Preview: " + (preview?.toString() ?: "Invalid formula / unknown global"), color = if (preview == null) Color(0xFFFF8A80) else Color(0xFF80CBC4), fontSize = 9.sp)
                             }
