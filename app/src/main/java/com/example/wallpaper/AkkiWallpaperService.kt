@@ -15,6 +15,7 @@ import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import android.view.MotionEvent
 import com.example.data.AnimationType
+import com.example.data.AnimationKeyframe
 import com.example.data.ProjectRuntime
 import org.json.JSONArray
 import java.io.File
@@ -139,6 +140,21 @@ class AkkiWallpaperService : WallpaperService() {
             for (i in 0 until layers.length()) {
                 val layer = layers.optJSONObject(i) ?: continue
                 if (layer.optBoolean("isHidden", false)) continue
+                val keyframesJson = layer.optJSONArray("keyframes")
+                if (keyframesJson != null) {
+                    val keyframes = buildList {
+                        for (frameIndex in 0 until keyframesJson.length()) {
+                            val item = keyframesJson.optJSONObject(frameIndex) ?: continue
+                            add(AnimationKeyframe(
+                                timeMs = item.optLong("timeMs", -1L),
+                                property = item.optString("property", ""),
+                                value = item.optDouble("value", Double.NaN).toFloat(),
+                                easing = item.optString("easing", "LINEAR")
+                            ))
+                        }
+                    }
+                    if (ProjectRuntime.hasKeyframeTracks(keyframes)) return true
+                }
                 val delay = layer.optLong("animationDelay", 0L).coerceAtLeast(0L)
                 when (layer.optString("type")) {
                     "GIF" -> {
