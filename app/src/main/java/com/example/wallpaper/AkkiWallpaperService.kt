@@ -103,6 +103,36 @@ class AkkiWallpaperService : WallpaperService() {
             return try { JSONArray(json) } catch (_: Exception) { JSONArray() }
         }
 
+        /**
+         * Mirrors the editor's deterministic stack layout. Ordinary overlap
+         * groups deliberately return no overrides and keep authored positions.
+         */
+        private fun stackPositions(layers: JSONArray): Map<String, Pair<Float, Float>> {
+            val grouped = LinkedHashMap<String, MutableList<org.json.JSONObject>>()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                val groupId = layer.optString("groupId", "")
+                if (groupId.isNotBlank()) grouped.getOrPut(groupId) { mutableListOf() }.add(layer)
+            }
+            val positions = LinkedHashMap<String, Pair<Float, Float>>()
+            grouped.values.forEach { members ->
+                if (members.size < 2) return@forEach
+                val first = members.first()
+                val orientation = first.optString("groupOrientation", "OVERLAP").uppercase(Locale.ROOT)
+                if (orientation != "HORIZONTAL" && orientation != "VERTICAL") return@forEach
+                val horizontal = orientation == "HORIZONTAL"
+                val spacing = first.optDouble("groupSpacing", 8.0).toFloat().coerceAtLeast(0f)
+                var cursorX = first.optDouble("x", 100.0).toFloat()
+                var cursorY = first.optDouble("y", 100.0).toFloat()
+                members.forEach { member ->
+                    positions[member.optString("id")] = cursorX to cursorY
+                    if (horizontal) cursorX += member.optDouble("width", 200.0).toFloat().coerceAtLeast(1f) + spacing
+                    else cursorY += member.optDouble("height", 100.0).toFloat().coerceAtLeast(1f) + spacing
+                }
+            }
+            return positions
+        }
+
         private fun hasAnimatedLayers(): Boolean {
             val layers = projectLayers()
             val now = android.os.SystemClock.uptimeMillis()
@@ -173,10 +203,19 @@ class AkkiWallpaperService : WallpaperService() {
                     val dy = (height - DESIGN_HEIGHT * designScale) / 2f
                     canvas.translate(dx, dy)
                     canvas.scale(designScale, designScale)
+                    val stackLayout = stackPositions(layers)
                     for (i in 0 until layers.length()) {
                         val layer = layers.optJSONObject(i) ?: continue
                         if (layer.optBoolean("isHidden", false)) continue
-                        drawLayer(canvas, layer, DESIGN_WIDTH, DESIGN_HEIGHT)
+                        val position = stackLayout[layer.optString("id")]
+                        if (position != null) {
+                            val positionedLayer = org.json.JSONObject(layer.toString())
+                            positionedLayer.put("x", position.first)
+                            positionedLayer.put("y", position.second)
+                            drawLayer(canvas, positionedLayer, DESIGN_WIDTH, DESIGN_HEIGHT)
+                        } else {
+                            drawLayer(canvas, layer, DESIGN_WIDTH, DESIGN_HEIGHT)
+                        }
                     }
                     canvas.restoreToCount(save)
                 }
@@ -425,11 +464,13 @@ class AkkiWallpaperService : WallpaperService() {
             val offsetY = (surfaceH - DESIGN_HEIGHT * scale) / 2f
             val designX = (event.x - offsetX) / scale
             val designY = (event.y - offsetY) / scale
+            val stackLayout = stackPositions(layers)
             for (i in layers.length() - 1 downTo 0) {
                 val layer = layers.optJSONObject(i) ?: continue
                 if (layer.optBoolean("isHidden", false) || layer.optBoolean("isLocked", false)) continue
-                val x = layer.optDouble("x", 100.0).toFloat()
-                val y = layer.optDouble("y", 100.0).toFloat()
+                val layoutPosition = stackLayout[layer.optString("id")]
+                val x = layoutPosition?.first ?: layer.optDouble("x", 100.0).toFloat()
+                val y = layoutPosition?.second ?: layer.optDouble("y", 100.0).toFloat()
                 val w = layer.optDouble("width", 200.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
                 val h = layer.optDouble("height", 100.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
                 if (designX < x || designX > x + w || designY < y || designY > y + h) continue
