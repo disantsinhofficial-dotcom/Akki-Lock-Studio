@@ -87,8 +87,7 @@ class AkkiWallpaperService : WallpaperService() {
             for (index in 0 until layers.length()) {
                 val layer = layers.optJSONObject(index) ?: continue
                 if (layer.optBoolean("isHidden", false)) continue
-                if (AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS")) == AnimationTriggerEngine.Mode.TIMED &&
-                    triggerStartTime(layer, now) == null) return true
+                if (AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS")) == AnimationTriggerEngine.Mode.TIMED) return true
             }
             return false
         }
