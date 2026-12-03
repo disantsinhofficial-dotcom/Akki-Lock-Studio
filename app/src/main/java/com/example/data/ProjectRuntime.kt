@@ -56,6 +56,15 @@ object ProjectRuntime {
         return left.value + (right.value - left.value) * t
     }
 
+    /** Samples an easing curve for graph visualization using normalized input positions. */
+    fun easingSamples(easing: String, sampleCount: Int = 41): List<Pair<Float, Float>> {
+        val count = sampleCount.coerceIn(2, 501)
+        return (0 until count).map { index ->
+            val x = index.toFloat() / (count - 1).toFloat()
+            x to applyEasing(x, easing)
+        }
+    }
+
     /** Deterministic easing curves shared by editor preview and wallpaper rendering. */
     fun applyEasing(progress: Float, easing: String): Float {
         val t = progress.coerceIn(0f, 1f)
