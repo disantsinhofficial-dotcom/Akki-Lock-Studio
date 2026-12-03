@@ -13,6 +13,21 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun resolvesFormulaBackedGlobalsAndRejectsCycles() {
+        val resolved = ProjectRuntime.resolveGlobals(mapOf(
+            "base" to ("10" to ""),
+            "double" to ("0" to "base * 2"),
+            "final" to ("0" to "double + 5"),
+            "cycleA" to ("0" to "cycleB + 1"),
+            "cycleB" to ("0" to "cycleA + 1")
+        ))
+        assertEquals(10.0, resolved["base"]!!, 0.0001)
+        assertEquals(20.0, resolved["double"]!!, 0.0001)
+        assertEquals(25.0, resolved["final"]!!, 0.0001)
+        assertEquals(false, resolved.containsKey("cycleA"))
+    }
+
+    @Test
     fun rejectsUnknownNamesAndDivisionByZero() {
         assertNull(ProjectRuntime.evaluateFormula("missing + 1", emptyMap()))
         assertNull(ProjectRuntime.evaluateFormula("10 / 0", emptyMap()))
