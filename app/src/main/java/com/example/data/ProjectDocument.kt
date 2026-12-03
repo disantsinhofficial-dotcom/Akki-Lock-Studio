@@ -37,7 +37,9 @@ data class ProjectGlobal(
 data class ProjectCanvas(
     val width: Int = 1080,
     val height: Int = 1920,
-    val backgroundColor: String = "#FF000000"
+    val backgroundColor: String = "#FF000000",
+    /** Absolute app-private path at runtime; rewritten to a bundle-relative path on export. */
+    val backgroundAssetPath: String = ""
 )
 
 /** Centralized JSON codec with safe legacy-layer migration helpers. */
