@@ -120,45 +120,142 @@ object ProjectRuntime {
 
     private class FormulaParser(private val source: String, private val globals: Map<String, Double>) {
         private var index = 0
+
         fun parse(): Double {
             val value = expression()
             whitespace()
             require(index == source.length) { "Unexpected formula token" }
-            return value
+            return value.also { require(it.isFinite()) }
         }
+
         private fun expression(): Double {
             var value = term()
             while (true) {
                 whitespace()
                 value = when (peek()) {
-                    '+' -> { index++; (value + term()).also { require(it.isFinite()) } }
-                    '-' -> { index++; (value - term()).also { require(it.isFinite()) } }
+                    '+' -> { index++; checked(value + term()) }
+                    '-' -> { index++; checked(value - term()) }
                     else -> return value
                 }
             }
         }
+
         private fun term(): Double {
-            var value = atom()
+            var value = power()
             while (true) {
                 whitespace()
                 value = when (peek()) {
-                    '*' -> { index++; (value * atom()).also { require(it.isFinite()) } }
-                    '/' -> { index++; val divisor = atom(); require(divisor != 0.0); (value / divisor).also { require(it.isFinite()) } }
-                    '%' -> { index++; val divisor = atom(); require(divisor != 0.0); (value % divisor).also { require(it.isFinite()) } }
+                    '*' -> { index++; checked(value * power()) }
+                    '/' -> { index++; val divisor = power(); require(divisor != 0.0); checked(value / divisor) }
+                    '%' -> { index++; val divisor = power(); require(divisor != 0.0); checked(value % divisor) }
                     else -> return value
                 }
             }
         }
+
+        private fun power(): Double {
+            val base = unary()
+            whitespace()
+            return if (peek() == '^') {
+                index++
+                checked(base.pow(power()))
+            } else base
+        }
+
+        private fun unary(): Double {
+            whitespace()
+            return when (peek()) {
+                '+' -> { index++; unary() }
+                '-' -> { index++; checked(-unary()) }
+                else -> atom()
+            }
+        }
+
         private fun atom(): Double {
             whitespace()
-            if (peek() == '(') { index++; val v = expression(); whitespace(); require(peek() == ')'); index++; return v }
-            if (peek() == '-') { index++; return -atom() }
-            val start = index
-            while (index < source.length && (source[index].isLetterOrDigit() || source[index] == '_' || source[index] == '.')) index++
-            require(index > start) { "Expected number or global" }
-            val token = source.substring(start, index)
-            return token.toDoubleOrNull() ?: globals[token] ?: error("Unknown global: $token")
+            if (peek() == '(') {
+                index++
+                val value = expression()
+                whitespace()
+                require(peek() == ')') { "Missing closing parenthesis" }
+                index++
+                return value
+            }
+            if (peek()?.isDigit() == true || peek() == '.') return number()
+            val name = identifier()
+            whitespace()
+            if (peek() == '(') return function(name)
+            return when (name.lowercase()) {
+                "pi" -> Math.PI
+                "e" -> Math.E
+                else -> globals[name] ?: error("Unknown global: $name")
+            }
         }
+
+        private fun number(): Double {
+            val start = index
+            var hasDigit = false
+            while (peek()?.isDigit() == true) { index++; hasDigit = true }
+            if (peek() == '.') {
+                index++
+                while (peek()?.isDigit() == true) { index++; hasDigit = true }
+            }
+            require(hasDigit) { "Invalid number" }
+            if (peek() == 'e' || peek() == 'E') {
+                index++
+                if (peek() == '+' || peek() == '-') index++
+                val exponentStart = index
+                while (peek()?.isDigit() == true) index++
+                require(index > exponentStart) { "Invalid exponent" }
+            }
+            return source.substring(start, index).toDouble().also { require(it.isFinite()) }
+        }
+
+        private fun identifier(): String {
+            val start = index
+            require(peek()?.isLetter() == true || peek() == '_') { "Expected number, global, or function" }
+            index++
+            while (peek()?.isLetterOrDigit() == true || peek() == '_') index++
+            return source.substring(start, index)
+        }
+
+        private fun function(name: String): Double {
+            require(peek() == '(')
+            index++
+            val args = mutableListOf<Double>()
+            whitespace()
+            if (peek() != ')') {
+                while (true) {
+                    args += expression()
+                    whitespace()
+                    if (peek() != ',') break
+                    index++
+                }
+            }
+            require(peek() == ')') { "Missing function closing parenthesis" }
+            index++
+            val lower = name.lowercase()
+            val result = when (lower) {
+                "abs" -> { require(args.size == 1); kotlin.math.abs(args[0]) }
+                "sqrt" -> { require(args.size == 1 && args[0] >= 0.0); kotlin.math.sqrt(args[0]) }
+                "floor" -> { require(args.size == 1); kotlin.math.floor(args[0]) }
+                "ceil" -> { require(args.size == 1); kotlin.math.ceil(args[0]) }
+                "round" -> { require(args.size == 1); kotlin.math.round(args[0]) }
+                "sin" -> { require(args.size == 1); kotlin.math.sin(args[0]) }
+                "cos" -> { require(args.size == 1); kotlin.math.cos(args[0]) }
+                "tan" -> { require(args.size == 1); kotlin.math.tan(args[0]) }
+                "log" -> { require(args.size == 1 && args[0] > 0.0); kotlin.math.log10(args[0]) }
+                "ln" -> { require(args.size == 1 && args[0] > 0.0); kotlin.math.ln(args[0]) }
+                "min" -> { require(args.size >= 2); args.minOrNull()!! }
+                "max" -> { require(args.size >= 2); args.maxOrNull()!! }
+                "pow" -> { require(args.size == 2); args[0].pow(args[1]) }
+                "clamp" -> { require(args.size == 3 && args[1] <= args[2]); args[0].coerceIn(args[1], args[2]) }
+                else -> error("Unsupported function: $name")
+            }
+            return checked(result)
+        }
+
+        private fun checked(value: Double): Double = value.also { require(it.isFinite()) }
         private fun peek(): Char? = source.getOrNull(index)
         private fun whitespace() { while (index < source.length && source[index].isWhitespace()) index++ }
     }
