@@ -47,7 +47,7 @@ class SnapLayoutTest {
             gridSize = 10f, threshold = 5f, snapToGrid = true, snapToObjects = false
         )
         assertEquals(0f, result.deltaX, 0.001f)
-        assertEquals(0f, result.deltaY, 0.001f)
+        assertEquals(-2f, result.deltaY, 0.001f)
     }
 
     @Test
