@@ -732,6 +732,54 @@ fun EditorScreen(
                                 }
                             }
                             selected?.let { layer ->
+                                var triggerMenuExpanded by remember(layer.id) { mutableStateOf(false) }
+                                ExposedDropdownMenuBox(
+                                    expanded = triggerMenuExpanded,
+                                    onExpandedChange = { triggerMenuExpanded = !triggerMenuExpanded }
+                                ) {
+                                    OutlinedTextField(
+                                        value = layer.animationTrigger,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Animation trigger") },
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(triggerMenuExpanded) },
+                                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = triggerMenuExpanded,
+                                        onDismissRequest = { triggerMenuExpanded = false }
+                                    ) {
+                                        listOf("ALWAYS", "TAP", "UNLOCK", "LOOP", "TIMED").forEach { trigger ->
+                                            DropdownMenuItem(
+                                                text = { Text(trigger) },
+                                                onClick = {
+                                                    onUpdateLayer(layer.copy(animationTrigger = trigger))
+                                                    triggerMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (layer.animationTrigger == "TIMED") {
+                                    OutlinedTextField(
+                                        value = layer.animationIntervalMs.toString(),
+                                        onValueChange = { raw -> raw.toLongOrNull()?.let { onUpdateLayer(layer.copy(animationIntervalMs = it.coerceIn(1000L, 86_400_000L))) } },
+                                        label = { Text("Timed interval (ms, min 1000)") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Text(
+                                    when (layer.animationTrigger) {
+                                        "TAP" -> "Starts when the wallpaper is tapped"
+                                        "UNLOCK" -> "Starts after the device unlock broadcast"
+                                        "LOOP" -> "Runs continuously in a repeating cycle"
+                                        "TIMED" -> "Starts at the configured interval"
+                                        else -> "Starts when the wallpaper becomes visible"
+                                    },
+                                    color = Color.LightGray,
+                                    fontSize = 10.sp
+                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
