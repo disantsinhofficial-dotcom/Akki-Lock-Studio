@@ -27,6 +27,7 @@ import android.graphics.Canvas
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import java.io.File
+import com.example.data.AddItemCatalog
 import com.example.data.TouchAction
 import com.example.data.ProjectGlobal
 import com.example.data.ProjectDocument
@@ -906,19 +907,7 @@ fun EditorScreen(
     }
 
     if (showAddDialog) {
-        val options = listOf(
-            Triple("Komponent", "Add a configurable reusable system component", LayerType.COMPONENT),
-            Triple("Text", "This item allows you to enter any text, choose examples or create your own string using available functions", LayerType.TEXT),
-            Triple("Shape", "Create a rectangle, a circle etc and fill them with colors, gradients and more", LayerType.SHAPE_RECT),
-            Triple("Image", "A simple object holding a static picture", LayerType.IMAGE),
-            Triple("Icon", "Scalable vector icon object", LayerType.ICON),
-            Triple("Progress", "Progress bar with adjustable value", LayerType.PROGRESS),
-            Triple("Morphing Text", "Text with curve and flip transformation settings", LayerType.MORPHING_TEXT),
-            Triple("Series", "Live date, time and battery values with custom format", LayerType.SERIES),
-            Triple("Overlap Group", "Group container for selected objects", LayerType.GROUP_OVERLAP),
-            Triple("Stack Group", "Horizontal or vertical stack container", LayerType.GROUP_STACK),
-            Triple("Animated Image", "A simple object holding an animated picture (eg GIFs)", LayerType.GIF)
-        )
+        val options = AddItemCatalog.definitions
         val left = options.filterIndexed { index, _ -> index % 2 == 0 }
         val right = options.filterIndexed { index, _ -> index % 2 == 1 }
         Dialog(
@@ -939,29 +928,17 @@ fun EditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     @Composable
-                    fun itemColumn(itemsForColumn: List<Triple<String, String, LayerType>>) {
+                    fun itemColumn(itemsForColumn: List<com.example.data.AddItemDefinition>) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             itemsForColumn.forEach { option ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        val type = option.third
-                                        if (option.first == "Image" || option.first == "Animated Image") {
+                                        if (option.requiresAssetPicker) {
                                             assetPicker.launch(arrayOf("image/*"))
                                             showAddDialog = false
                                             return@clickable
                                         }
-                                        onAddLayer(LayerModel(
-                                            id = System.nanoTime().toString(),
-                                            name = option.first,
-                                            type = type,
-                                            x = 60f,
-                                            y = 100f,
-                                            width = if (type == LayerType.SHAPE_CIRCLE) 100f else 200f,
-                                            height = if (type == LayerType.SHAPE_CIRCLE) 100f else 64f,
-                                            textContent = if (type == LayerType.TEXT || type == LayerType.MORPHING_TEXT) "Edit text" else option.first,
-                                            componentKind = if (type == LayerType.COMPONENT) "BATTERY" else "BATTERY",
-                                            seriesSource = if (type == LayerType.SERIES) "DATE" else "DATE"
-                                        ))
+                                        onAddLayer(option.createLayer(System.nanoTime().toString()))
                                         showAddDialog = false
                                     },
                                     colors = CardDefaults.cardColors(containerColor = Color(0xFF606060)),
@@ -971,10 +948,10 @@ fun EditorScreen(
                                     Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(
-                                                when (option.first) {
-                                                    "Komponent" -> Icons.Default.Inventory2
+                                                when (option.title) {
+                                                    "Component", "Clock Component", "Battery Component", "Music Component" -> Icons.Default.Inventory2
                                                     "Text" -> Icons.Default.TextFields
-                                                    "Shape" -> Icons.Default.Category
+                                                    "Shape", "Rectangle", "Circle" -> Icons.Default.Category
                                                     "Image" -> Icons.Default.Image
                                                     "Icon" -> Icons.Default.Extension
                                                     "Progress" -> Icons.Default.DonutLarge
@@ -989,10 +966,10 @@ fun EditorScreen(
                                                 modifier = Modifier.size(27.dp)
                                             )
                                             Spacer(Modifier.width(8.dp))
-                                            Text(option.first, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Normal, maxLines = 1)
+                                            Text(option.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Normal, maxLines = 1)
                                         }
                                         Spacer(Modifier.height(5.dp))
-                                        Text(option.second, color = Color(0xFFE0E0E0), fontSize = 14.sp, lineHeight = 20.sp)
+                                        Text(option.description, color = Color(0xFFE0E0E0), fontSize = 14.sp, lineHeight = 20.sp)
                                     }
                                 }
                             }
