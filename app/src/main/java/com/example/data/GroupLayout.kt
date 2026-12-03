@@ -12,7 +12,9 @@ object GroupLayout {
         for ((_, members) in groups) {
             if (members.size < 2) continue
             val first = members.first()
-            val horizontal = first.groupOrientation.equals("HORIZONTAL", ignoreCase = true)
+            val orientation = first.groupOrientation.uppercase()
+            if (orientation != "HORIZONTAL" && orientation != "VERTICAL") continue
+            val horizontal = orientation == "HORIZONTAL"
             var cursorX = first.x
             var cursorY = first.y
             for (member in members) {
