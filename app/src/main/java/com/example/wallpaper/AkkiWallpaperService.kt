@@ -400,10 +400,6 @@ class AkkiWallpaperService : WallpaperService() {
                 }
                 else -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
-                    paint.typeface = android.graphics.Typeface.create(
-                        layer.optString("fontName", "sans-serif"),
-                        android.graphics.Typeface.NORMAL
-                    )
                     val text = layer.optString("textContent", layer.optString("name", ""))
                     val textX = when (paint.textAlign) {
                         Paint.Align.CENTER -> animatedBounds.centerX()
