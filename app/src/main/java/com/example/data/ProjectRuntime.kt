@@ -2,6 +2,10 @@ package com.example.data
 
 /** Small deterministic runtime for project globals, numeric formulas and keyframe tracks. */
 object ProjectRuntime {
+    /** Repeat count means additional cycles after the first play; zero means infinite when looping. */
+    fun shouldStopAnimation(loopEnabled: Boolean, repeatCount: Int, completedCycles: Int): Boolean =
+        !loopEnabled || (repeatCount > 0 && completedCycles > repeatCount.coerceAtLeast(0))
+
     fun evaluateFormula(expression: String, globals: Map<String, Double>): Double? =
         runCatching { FormulaParser(expression, globals).parse().also { require(it.isFinite()) } }.getOrNull()
 
