@@ -1,5 +1,7 @@
 package com.example.data
 
+import kotlin.math.pow
+
 /** Small deterministic runtime for project globals, numeric formulas and keyframe tracks. */
 object ProjectRuntime {
     /** Repeat count means additional cycles after the first play; zero means infinite when looping. */
