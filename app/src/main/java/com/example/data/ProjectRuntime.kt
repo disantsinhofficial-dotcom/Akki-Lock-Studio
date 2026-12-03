@@ -77,11 +77,19 @@ object ProjectRuntime {
         return component((low + high) / 2f, p1y, p2y)
     }
     /** Samples an easing curve for graph visualization using normalized input positions. */
-    fun easingSamples(easing: String, sampleCount: Int = 41): List<Pair<Float, Float>> {
+    fun easingSamples(
+        easing: String,
+        sampleCount: Int = 41,
+        x1: Float = 0.25f,
+        y1: Float = 0.1f,
+        x2: Float = 0.25f,
+        y2: Float = 1f
+    ): List<Pair<Float, Float>> {
         val count = sampleCount.coerceIn(2, 501)
         return (0 until count).map { index ->
             val x = index.toFloat() / (count - 1).toFloat()
-            x to applyEasing(x, easing)
+            val y = if (easing.equals("CUBIC_BEZIER", true)) applyEasing(x, easing, x1, y1, x2, y2) else applyEasing(x, easing)
+            x to y
         }
     }
 
