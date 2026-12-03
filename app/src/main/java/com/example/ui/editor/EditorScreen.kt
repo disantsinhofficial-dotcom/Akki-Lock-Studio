@@ -131,6 +131,7 @@ fun EditorScreen(
     var groupSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var keyframeProperty by remember { mutableStateOf("alpha") }
     var animationPlayheadMs by remember { mutableLongStateOf(0L) }
+    var selectedKeyframeTimeMs by remember { mutableStateOf<Long?>(null) }
     var backgroundAssetPath by remember(canvas.backgroundAssetPath) { mutableStateOf(canvas.backgroundAssetPath) }
     background = remember(canvas.backgroundColor) { runCatching { Color(android.graphics.Color.parseColor(canvas.backgroundColor)) }.getOrDefault(Color(0xFF303030)) }
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -552,10 +553,54 @@ fun EditorScreen(
                                         onUpdateLayer(layer.copy(keyframes = updated))
                                     }) { Text("Add keyframe") }
                                 }
-                                layer.keyframes.filter { it.property.equals(keyframeProperty, true) }.sortedBy { it.timeMs }.forEach { frame ->
+                                val trackFrames = layer.keyframes.filter { it.property.equals(keyframeProperty, true) }.sortedBy { it.timeMs }
+                                val editingFrame = trackFrames.firstOrNull { it.timeMs == selectedKeyframeTimeMs }
+                                if (editingFrame != null) {
+                                    Text("EDIT KEYFRAME • ${editingFrame.timeMs}ms", color = Color(0xFFE6E6E6), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(
+                                        value = editingFrame.value.toString(),
+                                        onValueChange = { raw ->
+                                            raw.toFloatOrNull()?.let { nextValue ->
+                                                val updatedFrames = layer.keyframes.map { frame ->
+                                                    if (frame.property.equals(editingFrame.property, true) && frame.timeMs == editingFrame.timeMs) frame.copy(value = nextValue) else frame
+                                                }
+                                                onUpdateLayer(layer.copy(keyframes = updatedFrames))
+                                            }
+                                        },
+                                        label = { Text("Keyframe value") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text("Easing", color = Color.Gray, fontSize = 10.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                                        listOf("LINEAR", "EASE_IN", "EASE_OUT", "EASE_IN_OUT").forEach { easing ->
+                                            FilterChip(
+                                                selected = editingFrame.easing.equals(easing, true),
+                                                onClick = {
+                                                    val updatedFrames = layer.keyframes.map { frame ->
+                                                        if (frame.property.equals(editingFrame.property, true) && frame.timeMs == editingFrame.timeMs) frame.copy(easing = easing) else frame
+                                                    }
+                                                    onUpdateLayer(layer.copy(keyframes = updatedFrames))
+                                                },
+                                                label = { Text(easing.replace("_", " "), fontSize = 8.sp) }
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Text("Select a keyframe below to edit its value and easing.", color = Color.Gray, fontSize = 9.sp)
+                                }
+                                trackFrames.forEach { frame ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${frame.timeMs}ms  ${"%.2f".format(frame.value)}  ${frame.easing}", color = Color.Gray, fontSize = 9.sp, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { onUpdateLayer(layer.copy(keyframes = layer.keyframes.filterNot { it.property.equals(frame.property, true) && it.timeMs == frame.timeMs })) }) { Text("Remove") }
+                                        TextButton(onClick = {
+                                            selectedKeyframeTimeMs = frame.timeMs
+                                            animationPlayheadMs = frame.timeMs
+                                        }, modifier = Modifier.weight(1f)) {
+                                            Text("${if (selectedKeyframeTimeMs == frame.timeMs) "● " else ""}${frame.timeMs}ms  ${"%.2f".format(frame.value)}  ${frame.easing}", color = if (selectedKeyframeTimeMs == frame.timeMs) Color(0xFFE6E6E6) else Color.Gray, fontSize = 9.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            onUpdateLayer(layer.copy(keyframes = layer.keyframes.filterNot { it.property.equals(frame.property, true) && it.timeMs == frame.timeMs }))
+                                            if (selectedKeyframeTimeMs == frame.timeMs) selectedKeyframeTimeMs = null
+                                        }) { Text("Remove") }
                                     }
                                 }
                             }
