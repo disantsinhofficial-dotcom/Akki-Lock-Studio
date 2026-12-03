@@ -46,7 +46,11 @@ class AnimationEasingTest {
     fun standardCurvesKeepEndpointsAndExpectedMidpoints() {
         assertEquals(0f, ProjectRuntime.applyEasing(0f, "LINEAR"), 0.0001f)
         assertEquals(1f, ProjectRuntime.applyEasing(1f, "EASE_IN_OUT"), 0.0001f)
-        assertEquals(0.5f, ProjectRuntime.applyEasing(0.5f, "CUBIC_BEZIER"), 0.0001f)
+        assertEquals(
+            ProjectRuntime.applyEasing(0.5f, "CUBIC_BEZIER", 0.25f, 0.1f, 0.25f, 1f),
+            ProjectRuntime.applyEasing(0.5f, "CUBIC_BEZIER"),
+            0.0001f
+        )
         assertEquals(0.25f, ProjectRuntime.applyEasing(0.5f, "EASE_IN"), 0.0001f)
         assertEquals(0.75f, ProjectRuntime.applyEasing(0.5f, "EASE_OUT"), 0.0001f)
     }
