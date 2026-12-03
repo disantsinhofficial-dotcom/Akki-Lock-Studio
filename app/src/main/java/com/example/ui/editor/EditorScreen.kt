@@ -775,6 +775,43 @@ fun EditorScreen(
                                         FilterChip(selected = keyframeProperty == property, onClick = { keyframeProperty = property }, label = { Text(property.uppercase(), fontSize = 9.sp) })
                                     }
                                 }
+                                // Overview lanes keep every animated property visible at once.
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    listOf("x", "y", "scale", "alpha", "rotation").forEach { property ->
+                                        val laneFrames = layer.keyframes
+                                            .filter { it.property.equals(property, true) }
+                                            .sortedBy { it.timeMs }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                property.uppercase(),
+                                                color = if (keyframeProperty == property) Color(0xFFE6E6E6) else Color.Gray,
+                                                fontSize = 9.sp,
+                                                modifier = Modifier.width(52.dp)
+                                                    .clickable { keyframeProperty = property }
+                                            )
+                                            if (laneFrames.isEmpty()) {
+                                                Text("No keyframes", color = Color.DarkGray, fontSize = 9.sp)
+                                            } else {
+                                                laneFrames.forEach { frame ->
+                                                    FilterChip(
+                                                        selected = keyframeProperty == property && selectedKeyframeTimeMs == frame.timeMs,
+                                                        onClick = {
+                                                            keyframeProperty = property
+                                                            animationPlayheadMs = frame.timeMs.coerceIn(0L, layer.animationDuration.coerceAtLeast(1L))
+                                                            selectedKeyframeTimeMs = frame.timeMs
+                                                        },
+                                                        label = { Text("${frame.timeMs}ms", fontSize = 8.sp) },
+                                                        modifier = Modifier.height(26.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Time ${animationPlayheadMs}ms", color = Color.Gray, fontSize = 10.sp)
                                     Slider(value = animationPlayheadMs.coerceIn(0L, layer.animationDuration.coerceAtLeast(1L)).toFloat(), onValueChange = { animationPlayheadMs = it.toLong() }, valueRange = 0f..layer.animationDuration.coerceAtLeast(1L).toFloat(), modifier = Modifier.weight(1f))
