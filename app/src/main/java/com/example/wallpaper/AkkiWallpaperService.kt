@@ -236,6 +236,57 @@ class AkkiWallpaperService : WallpaperService() {
                 }
                 "SHAPE_RECT" -> canvas.drawRect(animatedBounds, paint)
                 "SHAPE_CIRCLE" -> canvas.drawOval(animatedBounds, paint)
+                "MORPHING_TEXT" -> {
+                    paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
+                    paint.textAlign = Paint.Align.CENTER
+                    val text = layer.optString("textContent", "")
+                    val flipped = layer.optBoolean("morphingFlip", false)
+                    if (flipped) canvas.scale(1f, -1f, animatedBounds.centerX(), animatedBounds.centerY())
+                    val curve = layer.optDouble("morphingCurveDegrees", 0.0).toFloat().coerceIn(-180f, 180f)
+                    if (kotlin.math.abs(curve) < 1f) {
+                        canvas.drawText(text, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint)
+                    } else {
+                        val path = android.graphics.Path()
+                        val oval = RectF(animatedBounds.left, animatedBounds.top, animatedBounds.right, animatedBounds.bottom * 2f)
+                        path.addArc(oval, 180f + curve / 2f, -curve)
+                        canvas.drawTextOnPath(text, path, 0f, 0f, paint)
+                    }
+                    paint.textAlign = Paint.Align.LEFT
+                }
+                "SERIES" -> {
+                    paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
+                    val source = layer.optString("seriesSource", "DATE").uppercase(Locale.ROOT)
+                    val format = layer.optString("seriesFormat", if (source == "TIME") "HH:mm" else "dd MMM yyyy")
+                    val value = when (source) {
+                        "TIME" -> java.text.SimpleDateFormat(format, Locale.getDefault()).format(java.util.Date())
+                        "BATTERY" -> {
+                            val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                            val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 0) ?: 0
+                            val total = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                            ((level * 100) / total.coerceAtLeast(1)).toString() + "%"
+                        }
+                        else -> java.text.SimpleDateFormat(format, Locale.getDefault()).format(java.util.Date())
+                    }
+                    canvas.drawText(value, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                }
+                "COMPONENT" -> {
+                    paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
+                    val component = layer.optString("componentKind", "BATTERY").uppercase(Locale.ROOT)
+                    val value = when (component) {
+                        "CLOCK" -> java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+                        "MUSIC" -> {
+                            val manager = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                            if (manager.isMusicActive) "♫ Playing" else "♫ Paused"
+                        }
+                        else -> {
+                            val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                            val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 0) ?: 0
+                            val total = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                            "Battery " + ((level * 100) / total.coerceAtLeast(1)) + "%"
+                        }
+                    }
+                    canvas.drawText(value, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                }
                 "CLOCK" -> {
                     paint.textSize = layer.optDouble("fontSize", 72.0).toFloat()
                     paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
