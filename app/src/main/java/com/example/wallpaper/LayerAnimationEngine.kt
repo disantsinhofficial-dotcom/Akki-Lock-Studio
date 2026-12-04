@@ -8,10 +8,10 @@ import kotlin.math.sin
 object LayerAnimationEngine {
     data class Transform(val scale: Float, val alpha: Float, val rotation: Float, val offsetY: Float)
 
-    fun evaluate(type: AnimationType, elapsedMs: Long, durationMs: Long, loop: Boolean): Transform {
+    fun evaluate(type: AnimationType, elapsedMs: Long, durationMs: Long, loop: Boolean, repeatCount: Int = 0, autoReverse: Boolean = false): Transform {
         if (type == AnimationType.NONE) return Transform(1f, 1f, 0f, 0f)
         val duration = durationMs.coerceAtLeast(250L)
-        val time = if (loop) elapsedMs.mod(duration) else elapsedMs.coerceIn(0L, duration)
+        val time = com.example.data.ProjectRuntime.animationTimeMs(elapsedMs, duration, loop, repeatCount, autoReverse)
         val phase = time.toFloat() / duration.toFloat()
         val wave = sin(phase * 2f * PI.toFloat())
         return when (type) {
