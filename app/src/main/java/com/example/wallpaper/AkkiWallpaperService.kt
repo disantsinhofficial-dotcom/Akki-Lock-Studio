@@ -23,6 +23,7 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import java.util.Locale
 
 /**
@@ -53,9 +54,21 @@ class AkkiWallpaperService : WallpaperService() {
         private val staticBitmaps = HashMap<String, Bitmap>()
         private var currentGifLayer: org.json.JSONObject? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_LAYERS || key == KEY_GLOBALS ||
+                key == KEY_BACKGROUND_ASSET || key == KEY_BACKGROUND_COLOR
+            ) {
+                handler.post {
+                    handler.removeCallbacks(frame)
+                    if (visible && surfaceReady) handler.post(frame)
+                }
+            }
+        }
 
         init {
             setTouchEventsEnabled(true)
+            getSharedPreferences(PREFS, MODE_PRIVATE)
+                .registerOnSharedPreferenceChangeListener(projectPreferencesListener)
             registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
         }
 
@@ -139,6 +152,8 @@ class AkkiWallpaperService : WallpaperService() {
             visible = false
             surfaceReady = false
             handler.removeCallbacks(frame)
+            getSharedPreferences(PREFS, MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(projectPreferencesListener)
             runCatching { unregisterReceiver(unlockReceiver) }
             triggerStartTimes.clear()
             gifMovies.clear()
@@ -618,6 +633,8 @@ class AkkiWallpaperService : WallpaperService() {
         const val PREFS = "akki_wallpaper_project"
         const val KEY_LAYERS = "active_layers_json"
         const val KEY_GLOBALS = "active_globals_json"
+        private const val KEY_BACKGROUND_ASSET = "background_asset"
+        private const val KEY_BACKGROUND_COLOR = "background_color"
         private const val FRAME_INTERVAL_MS = 33L
         private const val CLOCK_INTERVAL_MS = 1000L
         private const val DESIGN_WIDTH = 320f
