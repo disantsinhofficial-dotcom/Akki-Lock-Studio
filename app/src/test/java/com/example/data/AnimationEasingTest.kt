@@ -6,6 +6,29 @@ import org.junit.Test
 
 class AnimationEasingTest {
     @Test
+    fun repeatCountLimitsCyclesAndKeepsFinalEndpoint() {
+        assertEquals(250L, ProjectRuntime.animationTimeMs(250L, 100L, true, 2, false))
+        assertEquals(100L, ProjectRuntime.animationTimeMs(300L, 100L, true, 2, false))
+        assertTrue(ProjectRuntime.isAnimationActive(299L, 100L, true, 2))
+        assertTrue(!ProjectRuntime.isAnimationActive(300L, 100L, true, 2))
+    }
+
+    @Test
+    fun autoReverseAlternatesDirectionAndEndsAtCorrectEndpoint() {
+        assertEquals(25L, ProjectRuntime.animationTimeMs(25L, 100L, true, 2, true))
+        assertEquals(75L, ProjectRuntime.animationTimeMs(125L, 100L, true, 2, true))
+        assertEquals(0L, ProjectRuntime.animationTimeMs(200L, 100L, true, 2, true))
+    }
+
+    @Test
+    fun zeroRepeatCountLoopsOnlyWhenLoopIsEnabled() {
+        assertEquals(25L, ProjectRuntime.animationTimeMs(125L, 100L, true, 0, false))
+        assertEquals(100L, ProjectRuntime.animationTimeMs(125L, 100L, false, 0, false))
+        assertTrue(ProjectRuntime.isAnimationActive(100_000L, 100L, true, 0))
+        assertTrue(!ProjectRuntime.isAnimationActive(100L, 100L, false, 0))
+    }
+
+    @Test
     fun easingSamplesAreOrderedNormalizedAndMatchRuntimeCurve() {
         val samples = ProjectRuntime.easingSamples("EASE_IN_OUT", 5)
         assertEquals(5, samples.size)
