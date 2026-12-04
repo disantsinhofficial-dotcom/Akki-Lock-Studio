@@ -219,7 +219,11 @@ class AkkiWallpaperService : WallpaperService() {
                                 timeMs = item.optLong("timeMs", -1L),
                                 property = item.optString("property", ""),
                                 value = item.optDouble("value", Double.NaN).toFloat(),
-                                easing = item.optString("easing", "LINEAR")
+                                easing = item.optString("easing", "LINEAR"),
+                                bezierX1 = item.optDouble("bezierX1", 0.25).toFloat(),
+                                bezierY1 = item.optDouble("bezierY1", 0.1).toFloat(),
+                                bezierX2 = item.optDouble("bezierX2", 0.25).toFloat(),
+                                bezierY2 = item.optDouble("bezierY2", 1.0).toFloat()
                             ))
                         }
                     }
@@ -527,7 +531,11 @@ class AkkiWallpaperService : WallpaperService() {
                     timeMs = item.optLong("timeMs"),
                     property = item.optString("property"),
                     value = item.optDouble("value").toFloat(),
-                    easing = item.optString("easing", "LINEAR")
+                    easing = item.optString("easing", "LINEAR"),
+                                bezierX1 = item.optDouble("bezierX1", 0.25).toFloat(),
+                                bezierY1 = item.optDouble("bezierY1", 0.1).toFloat(),
+                                bezierX2 = item.optDouble("bezierX2", 0.25).toFloat(),
+                                bezierY2 = item.optDouble("bezierY2", 1.0).toFloat()
                 )
             }
             return ProjectRuntime.keyframeValue(frames, property, timeMs)
