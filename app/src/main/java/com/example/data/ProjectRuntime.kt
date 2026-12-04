@@ -45,7 +45,12 @@ object ProjectRuntime {
         val elapsed = elapsedMs.coerceAtLeast(0L)
         val repeats = repeatCount.coerceAtLeast(0)
         val infinite = loopEnabled && repeats == 0
-        val cycles = if (infinite) Long.MAX_VALUE else repeats.toLong() + 1L
+        // Repeat count is only meaningful when looping is enabled.
+        val cycles = when {
+            infinite -> Long.MAX_VALUE
+            loopEnabled -> repeats.toLong() + 1L
+            else -> 1L
+        }
         val cycleIndex = if (infinite) elapsed / duration else (elapsed / duration).coerceAtMost(cycles - 1L)
         val totalDuration = if (infinite || cycles > Long.MAX_VALUE / duration) Long.MAX_VALUE else cycles * duration
         val finished = !infinite && elapsed >= totalDuration
@@ -62,7 +67,7 @@ object ProjectRuntime {
     ): Boolean {
         if (loopEnabled && repeatCount <= 0) return true
         val duration = durationMs.coerceAtLeast(1L)
-        val cycles = repeatCount.coerceAtLeast(0).toLong() + 1L
+        val cycles = if (loopEnabled) repeatCount.coerceAtLeast(0).toLong() + 1L else 1L
         val total = if (cycles > Long.MAX_VALUE / duration) Long.MAX_VALUE else cycles * duration
         return elapsedMs.coerceAtLeast(0L) < total
     }
