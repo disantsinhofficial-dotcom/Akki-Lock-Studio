@@ -33,6 +33,40 @@ object ProjectRuntime {
         return resolved
     }
 
+    /** Maps elapsed time onto a finite or repeating animation timeline. repeatCount is additional cycles. */
+    fun animationTimeMs(
+        elapsedMs: Long,
+        durationMs: Long,
+        loopEnabled: Boolean,
+        repeatCount: Int,
+        autoReverse: Boolean
+    ): Long {
+        val duration = durationMs.coerceAtLeast(1L)
+        val elapsed = elapsedMs.coerceAtLeast(0L)
+        val repeats = repeatCount.coerceAtLeast(0)
+        val infinite = loopEnabled && repeats == 0
+        val cycles = if (infinite) Long.MAX_VALUE else repeats.toLong() + 1L
+        val cycleIndex = if (infinite) elapsed / duration else (elapsed / duration).coerceAtMost(cycles - 1L)
+        val totalDuration = if (infinite || cycles > Long.MAX_VALUE / duration) Long.MAX_VALUE else cycles * duration
+        val finished = !infinite && elapsed >= totalDuration
+        val withinCycle = if (finished) duration else elapsed % duration
+        val reverse = autoReverse && (if (finished) cycles - 1L else cycleIndex) % 2L == 1L
+        return if (reverse) duration - withinCycle else withinCycle
+    }
+
+    fun isAnimationActive(
+        elapsedMs: Long,
+        durationMs: Long,
+        loopEnabled: Boolean,
+        repeatCount: Int
+    ): Boolean {
+        if (loopEnabled && repeatCount <= 0) return true
+        val duration = durationMs.coerceAtLeast(1L)
+        val cycles = repeatCount.coerceAtLeast(0).toLong() + 1L
+        val total = if (cycles > Long.MAX_VALUE / duration) Long.MAX_VALUE else cycles * duration
+        return elapsedMs.coerceAtLeast(0L) < total
+    }
+
     /** True when at least one usable keyframe track can change the rendered frame. */
     fun hasKeyframeTracks(frames: List<AnimationKeyframe>): Boolean = frames.any {
         it.property.isNotBlank() && it.timeMs >= 0L && it.value.isFinite()
