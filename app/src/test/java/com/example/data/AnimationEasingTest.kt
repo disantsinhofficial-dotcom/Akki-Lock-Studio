@@ -29,6 +29,12 @@ class AnimationEasingTest {
     }
 
     @Test
+    fun repeatCountIsIgnoredWhenLoopIsDisabled() {
+        assertEquals(100L, ProjectRuntime.animationTimeMs(125L, 100L, false, 5, false))
+        assertTrue(!ProjectRuntime.isAnimationActive(100L, 100L, false, 5))
+    }
+
+    @Test
     fun easingSamplesAreOrderedNormalizedAndMatchRuntimeCurve() {
         val samples = ProjectRuntime.easingSamples("EASE_IN_OUT", 5)
         assertEquals(5, samples.size)
