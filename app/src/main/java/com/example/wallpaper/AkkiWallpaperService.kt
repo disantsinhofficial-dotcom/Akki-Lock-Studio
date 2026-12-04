@@ -232,7 +232,8 @@ class AkkiWallpaperService : WallpaperService() {
                         val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(1L)
                         val start = triggerStartTime(layer, now) ?: continue
                         val looping = layer.optBoolean("animationLoop", true) || triggerMode == AnimationTriggerEngine.Mode.LOOP
-                        if (looping || now - start < delay + duration) return true
+                        val repeats = layer.optInt("animationRepeatCount", 0).coerceAtLeast(0)
+                        if (ProjectRuntime.isAnimationActive(now - start - delay, duration, looping, repeats)) return true
                     }
                 }
                 val delay = layer.optLong("animationDelay", 0L).coerceAtLeast(0L)
@@ -243,7 +244,8 @@ class AkkiWallpaperService : WallpaperService() {
                         val start = triggerStartTime(layer, now) ?: continue
                         val looping = layer.optBoolean("animationLoop", true) || triggerMode == AnimationTriggerEngine.Mode.LOOP
                         val duration = gifMovies[source]?.duration()?.toLong()?.takeIf { it > 0L } ?: 1000L
-                        if (looping || now - start < delay + duration) return true
+                        val repeats = layer.optInt("animationRepeatCount", 0).coerceAtLeast(0)
+                        if (ProjectRuntime.isAnimationActive(now - start - delay, duration, looping, repeats)) return true
                     }
                 }
                 val animationName = layer.optString("animationType", "NONE")
@@ -251,7 +253,8 @@ class AkkiWallpaperService : WallpaperService() {
                     val start = triggerStartTime(layer, now) ?: continue
                     val looping = layer.optBoolean("animationLoop", true) || triggerMode == AnimationTriggerEngine.Mode.LOOP
                     val duration = layer.optLong("animationDuration", 2000L).coerceAtLeast(250L)
-                    if (looping || now - start < delay + duration) return true
+                    val repeats = layer.optInt("animationRepeatCount", 0).coerceAtLeast(0)
+                    if (ProjectRuntime.isAnimationActive(now - start - delay, duration, looping, repeats)) return true
                 }
             }
             return false
@@ -341,8 +344,11 @@ class AkkiWallpaperService : WallpaperService() {
             val keyframeDuration = layer.optLong("animationDuration", 2000L).coerceAtLeast(1L)
             val triggerModeForLayer = AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS"))
             val keyframeLoop = layer.optBoolean("animationLoop", true) || triggerModeForLayer == AnimationTriggerEngine.Mode.LOOP
-            val keyframeElapsed = if (keyframeLoop) elapsedForLayer % keyframeDuration else elapsedForLayer.coerceAtMost(keyframeDuration)
-            val keyframeTime = if (layer.optBoolean("animationReverse", false)) keyframeDuration - keyframeElapsed else keyframeElapsed
+            val keyframeRepeatCount = layer.optInt("animationRepeatCount", 0).coerceAtLeast(0)
+            val keyframeTime = ProjectRuntime.animationTimeMs(
+                elapsedForLayer, keyframeDuration, keyframeLoop, keyframeRepeatCount,
+                layer.optBoolean("animationAutoReverse", false) xor layer.optBoolean("animationReverse", false)
+            )
             val animatedX = keyframeValue(layer, "x", keyframeTime) ?: x
             val animatedY = keyframeValue(layer, "y", keyframeTime) ?: y
             val animatedScale = keyframeValue(layer, "scale", keyframeTime) ?: scale
@@ -356,7 +362,9 @@ class AkkiWallpaperService : WallpaperService() {
                 animationType,
                 elapsedForLayer,
                 duration,
-                layer.optBoolean("animationLoop", true) || triggerModeForLayer == AnimationTriggerEngine.Mode.LOOP
+                layer.optBoolean("animationLoop", true) || triggerModeForLayer == AnimationTriggerEngine.Mode.LOOP,
+                layer.optInt("animationRepeatCount", 0).coerceAtLeast(0),
+                layer.optBoolean("animationAutoReverse", false)
             )
             val animatedBounds = RectF(bounds).apply {
                 offset(0f, animation.offsetY)
@@ -563,7 +571,10 @@ class AkkiWallpaperService : WallpaperService() {
             val elapsed = (now - triggerStart - delay).coerceAtLeast(0L).toInt()
             val triggerMode = layer?.let { AnimationTriggerEngine.parse(it.optString("animationTrigger", "ALWAYS")) }
             val shouldLoop = (layer?.optBoolean("animationLoop", true) ?: true) || triggerMode == AnimationTriggerEngine.Mode.LOOP
-            movie.setTime(if (shouldLoop) elapsed % duration else elapsed.coerceAtMost(duration))
+            val repeatCount = layer?.optInt("animationRepeatCount", 0)?.coerceAtLeast(0) ?: 0
+            val autoReverse = layer?.optBoolean("animationAutoReverse", false) ?: false
+            val timeline = ProjectRuntime.animationTimeMs(elapsed.toLong(), duration.toLong(), shouldLoop, repeatCount, autoReverse)
+            movie.setTime(timeline.toInt().coerceIn(0, duration))
             val save = canvas.save()
             canvas.clipRect(bounds)
             canvas.translate(bounds.left, bounds.top)
