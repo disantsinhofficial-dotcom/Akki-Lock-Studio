@@ -7,7 +7,7 @@ import org.junit.Test
 class AnimationEasingTest {
     @Test
     fun repeatCountLimitsCyclesAndKeepsFinalEndpoint() {
-        assertEquals(250L, ProjectRuntime.animationTimeMs(250L, 100L, true, 2, false))
+        assertEquals(50L, ProjectRuntime.animationTimeMs(250L, 100L, true, 2, false))
         assertEquals(100L, ProjectRuntime.animationTimeMs(300L, 100L, true, 2, false))
         assertTrue(ProjectRuntime.isAnimationActive(299L, 100L, true, 2))
         assertTrue(!ProjectRuntime.isAnimationActive(300L, 100L, true, 2))
