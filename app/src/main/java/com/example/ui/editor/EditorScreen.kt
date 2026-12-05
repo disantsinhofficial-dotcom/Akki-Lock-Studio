@@ -36,6 +36,7 @@ import com.example.data.ProjectCanvas
 import com.example.data.ProjectBundleCodec
 import com.example.data.AnimationKeyframe
 import com.example.data.ProjectRuntime
+import com.example.data.FontAssetValidator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -189,7 +190,7 @@ fun EditorScreen(
             context.contentResolver.openInputStream(uri)?.use { input ->
                 destination.outputStream().use { output -> input.copyTo(output) }
             } ?: error("Unable to read selected font")
-            require(destination.length() in 1..(32L * 1024L * 1024L)) { "Font file is empty or too large" }
+            require(FontAssetValidator.isValid(destination)) { "Invalid TTF/OTF font file or file exceeds 32 MB" }
             onUpdateLayer(targetLayer.copy(fontAssetPath = destination.absolutePath, fontAssetId = destination.nameWithoutExtension, fontName = displayName.substringBeforeLast('.')))
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Could not import font", android.widget.Toast.LENGTH_LONG).show() }
     }
