@@ -33,7 +33,7 @@ internal object LayerStyleRenderer {
             .coerceIn(100, 900)
         val italic = style == Typeface.ITALIC || style == Typeface.BOLD_ITALIC
         paint.typeface = if (android.os.Build.VERSION.SDK_INT >= 28) {
-            Typeface.create(fontName, weight, italic)
+            Typeface.create(Typeface.create(fontName, style), weight, italic)
         } else {
             Typeface.create(fontName, style)
         }
