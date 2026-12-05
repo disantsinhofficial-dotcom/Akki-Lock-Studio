@@ -121,32 +121,49 @@ object ProjectBundleCodec {
         val document = ProjectDocumentCodec.decode(manifest.toString(Charsets.UTF_8))
         val destination = destinationDirectory.canonicalFile.apply { mkdirs() }
         require(destination.isDirectory) { "Could not create project asset directory" }
-        val extractedPaths = mutableMapOf<String, String>()
-        document.assets.forEach { asset ->
+        // Validate the complete manifest and every reference before writing any files.
+        val normalizedAssets = document.assets.map { asset ->
             val relative = validateEntryName(asset.relativePath)
-            require(relative.startsWith(ASSET_PREFIX)) { "Project asset path is invalid" }
-            val bytes = requireNotNull(entries[relative]) { "Project archive is missing " + asset.displayName }
+            require(relative.startsWith(ASSET_PREFIX) && relative.count { it == '/' } == 1) {
+                "Project asset path is invalid"
+            }
+            require(asset.id.matches(Regex("[A-Za-z0-9_-]{1,80}"))) {
+                "Project asset ID is invalid"
+            }
+            relative to asset
+        }
+        require(normalizedAssets.map { it.first }.distinct().size == normalizedAssets.size) {
+            "Project archive contains duplicate asset paths"
+        }
+        val declaredPaths = normalizedAssets.map { it.first }.toSet()
+        val bundledPaths = entries.keys.filter { it.startsWith(ASSET_PREFIX) }.toSet()
+        require(bundledPaths == declaredPaths) { "Project archive contains missing or undeclared assets" }
+        val assetTargets = normalizedAssets.associate { (relative, asset) ->
             val extension = File(relative).extension.lowercase(Locale.ROOT)
                 .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
             val target = File(destination, asset.id + "." + extension).canonicalFile
             require(target.parentFile == destination) { "Project asset destination is invalid" }
-            target.writeBytes(bytes)
+            relative to target
+        }
+        val referencedPaths = document.layers.mapNotNull { it.assetPath.takeIf(String::isNotBlank) } +
+            listOfNotNull(document.canvas.backgroundAssetPath.takeIf(String::isNotBlank))
+        require(referencedPaths.all { it in assetTargets }) {
+            "Project layer or background references an asset missing from the archive"
+        }
+        val extractedPaths = mutableMapOf<String, String>()
+        normalizedAssets.forEach { (relative, _) ->
+            val target = requireNotNull(assetTargets[relative])
+            target.writeBytes(requireNotNull(entries[relative]))
             extractedPaths[relative] = target.absolutePath
         }
         val layers = document.layers.map { layer ->
-            if (layer.assetPath.isBlank()) layer else {
-                val restored = extractedPaths[layer.assetPath]
-                requireNotNull(restored) { "Layer references an asset missing from the project archive" }
-                layer.copy(assetPath = restored)
-            }
+            if (layer.assetPath.isBlank()) layer else layer.copy(
+                assetPath = requireNotNull(extractedPaths[layer.assetPath])
+            )
         }
-        val restoredBackground = if (document.canvas.backgroundAssetPath.isBlank()) {
-            ""
-        } else {
-            requireNotNull(extractedPaths[document.canvas.backgroundAssetPath]) {
-                "Project background references an asset missing from the archive"
-            }
-        }
+        val restoredBackground = document.canvas.backgroundAssetPath.takeIf(String::isNotBlank)?.let {
+            requireNotNull(extractedPaths[it])
+        } ?: ""
         return document.copy(
             layers = layers,
             canvas = document.canvas.copy(backgroundAssetPath = restoredBackground)
