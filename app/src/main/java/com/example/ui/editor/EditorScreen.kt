@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -459,7 +461,7 @@ fun EditorScreen(
                                         )
                                     }
                                     when (layer.type) {
-                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> Text(layer.textContent, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, fontWeight = FontWeight.Bold)
+                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> Text(layer.textContent, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, fontWeight = FontWeight(layer.fontWeight.coerceIn(100, 900)), fontStyle = if (layer.fontStyle.contains("ITALIC")) FontStyle.Italic else FontStyle.Normal, letterSpacing = layer.letterSpacing.sp, lineHeight = (layer.fontSize * layer.lineSpacing.coerceIn(0.8f, 2.5f)).sp, textAlign = when (layer.textAlign.uppercase()) { "CENTER" -> TextAlign.Center; "RIGHT" -> TextAlign.End; "JUSTIFY" -> TextAlign.Justify; else -> TextAlign.Start })
                                         LayerType.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
@@ -619,6 +621,30 @@ fun EditorScreen(
                             if (selected != null) {
                                 HorizontalDivider(color = Color.DarkGray)
                                 Text("SELECTED · " + selected.name, color = Color(0xFF9A9A9A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                if (selected.type in setOf(LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT, LayerType.CLOCK)) {
+                                    Text("TYPOGRAPHY", color = Color(0xFFB388FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Weight", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(52.dp))
+                                        Slider(value = selected.fontWeight.coerceIn(100, 900).toFloat(), onValueChange = { onUpdateLayer(selected.copy(fontWeight = (it / 100f).roundToInt() * 100)) }, valueRange = 100f..900f, steps = 7, modifier = Modifier.weight(1f))
+                                        Text(selected.fontWeight.toString(), color = Color(0xFFE6E6E6), fontSize = 9.sp)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Letter", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(52.dp))
+                                        Slider(value = selected.letterSpacing.coerceIn(-2f, 10f), onValueChange = { onUpdateLayer(selected.copy(letterSpacing = it)) }, valueRange = -2f..10f, modifier = Modifier.weight(1f))
+                                        Text("%.1f".format(selected.letterSpacing), color = Color(0xFFE6E6E6), fontSize = 9.sp)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Line", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(52.dp))
+                                        Slider(value = selected.lineSpacing.coerceIn(0.8f, 2.5f), onValueChange = { onUpdateLayer(selected.copy(lineSpacing = it)) }, valueRange = 0.8f..2.5f, modifier = Modifier.weight(1f))
+                                        Text("%.1f".format(selected.lineSpacing), color = Color(0xFFE6E6E6), fontSize = 9.sp)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf("LEFT", "CENTER", "RIGHT").forEach { alignment ->
+                                            FilterChip(selected = selected.textAlign.equals(alignment, true), onClick = { onUpdateLayer(selected.copy(textAlign = alignment)) }, label = { Text(alignment, fontSize = 8.sp) })
+                                        }
+                                        FilterChip(selected = selected.fontStyle.contains("ITALIC"), onClick = { onUpdateLayer(selected.copy(fontStyle = if (selected.fontStyle.contains("ITALIC")) "NORMAL" else "ITALIC")) }, label = { Text("Italic", fontSize = 8.sp) })
+                                    }
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Scale", color = Color.Gray, fontSize = 10.sp)
                                     Slider(value = selected.scale.coerceIn(0.25f, 3f), onValueChange = { onUpdateLayer(selected.copy(scale = it)) }, valueRange = 0.25f..3f, modifier = Modifier.weight(1f))
