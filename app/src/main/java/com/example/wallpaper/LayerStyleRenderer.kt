@@ -28,7 +28,15 @@ internal object LayerStyleRenderer {
             "BOLD_ITALIC" -> Typeface.BOLD_ITALIC
             else -> Typeface.NORMAL
         }
-        paint.typeface = Typeface.create(layer.optString("fontName", "sans-serif"), style)
+        val fontName = layer.optString("fontName", "sans-serif")
+        val weight = layer.optInt("fontWeight", if (style == Typeface.BOLD || style == Typeface.BOLD_ITALIC) 700 else 400)
+            .coerceIn(100, 900)
+        val italic = style == Typeface.ITALIC || style == Typeface.BOLD_ITALIC
+        paint.typeface = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            Typeface.create(fontName, weight, italic)
+        } else {
+            Typeface.create(fontName, style)
+        }
         paint.textAlign = when (layer.optString("textAlign", "LEFT").uppercase()) {
             "CENTER" -> Paint.Align.CENTER
             "RIGHT" -> Paint.Align.RIGHT
