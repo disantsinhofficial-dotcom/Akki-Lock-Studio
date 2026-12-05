@@ -133,6 +133,7 @@ fun EditorScreen(
 
     var activeTab by remember { mutableStateOf(EditorTab.ITEMS) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showFontLibrary by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var background by remember { mutableStateOf(Color(0xFF303030)) }
@@ -321,6 +322,7 @@ fun EditorScreen(
                     IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { assetPicker.launch(arrayOf("image/*")) }) { Icon(Icons.Default.Image, "Import image/GIF", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { if (selected != null && selected.type in setOf(LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT, LayerType.CLOCK)) fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/octet-stream", "*/*")) }) { Icon(Icons.Default.FontDownload, "Import TTF/OTF font", tint = if (selected?.fontAssetPath?.isNotBlank() == true) Color(0xFFB388FF) else Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { showFontLibrary = true }) { Icon(Icons.Default.CollectionsBookmark, "My Font Library", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { if (selected != null) showProperties = true }) { Icon(Icons.Default.Tune, "Object properties", tint = Color(0xFFE6E6E6)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF424242))
@@ -1095,6 +1097,24 @@ fun EditorScreen(
                 }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
+    }
+
+    if (showFontLibrary) {
+        FontLibraryDialog(
+            fontDirectory = File(context.filesDir, "project_assets/fonts"),
+            layers = layers,
+            selectedLayer = selected,
+            onApply = { font ->
+                selected?.let { layer ->
+                    onUpdateLayer(layer.copy(
+                        fontAssetPath = font.absolutePath,
+                        fontAssetId = font.nameWithoutExtension,
+                        fontName = font.nameWithoutExtension
+                    ))
+                }
+            },
+            onDismiss = { showFontLibrary = false }
+        )
     }
 
     if (showAddDialog) {
