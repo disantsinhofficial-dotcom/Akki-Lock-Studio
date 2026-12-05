@@ -33,6 +33,8 @@ data class LayerModel(
     val fontName: String = "sans-serif",
     /** Stable ID of an imported project font; blank means use the system font family. */
     val fontAssetId: String = "",
+    /** Absolute app-private path to an imported TTF/OTF font; rewritten inside project bundles. */
+    val fontAssetPath: String = "",
     val fontWeight: Int = 400,
     val letterSpacing: Float = 0f,
     val lineSpacing: Float = 1f,
