@@ -97,4 +97,63 @@ class ProjectBundleCodecTest {
         }
     }
 
+    @Test
+    fun rejectsUndeclaredAssetEntriesBeforeExtraction() {
+        val archive = ByteArrayOutputStream()
+        ZipOutputStream(archive).use { zip ->
+            zip.putNextEntry(ZipEntry("project.json"))
+            zip.write(ProjectDocumentCodec.encode(ProjectDocument()).toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("assets/unlisted.png"))
+            zip.write(byteArrayOf(9, 8, 7))
+            zip.closeEntry()
+        }
+        val destination = Files.createTempDirectory("akki-bundle-undeclared").toFile()
+        try {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
+            }
+            assertTrue(destination.listFiles().isNullOrEmpty())
+        } finally {
+            destination.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsManifestWithMissingAssetBeforeExtraction() {
+        val document = ProjectDocument(
+            layers = listOf(
+                LayerModel(
+                    id = "image",
+                    name = "Missing image",
+                    type = LayerType.IMAGE,
+                    assetPath = "assets/missing.png"
+                )
+            ),
+            assets = listOf(
+                ProjectAsset(
+                    id = "missing",
+                    displayName = "missing.png",
+                    relativePath = "assets/missing.png",
+                    mimeType = "image/png"
+                )
+            )
+        )
+        val archive = ByteArrayOutputStream()
+        ZipOutputStream(archive).use { zip ->
+            zip.putNextEntry(ZipEntry("project.json"))
+            zip.write(ProjectDocumentCodec.encode(document).toByteArray())
+            zip.closeEntry()
+        }
+        val destination = Files.createTempDirectory("akki-bundle-missing").toFile()
+        try {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
+            }
+            assertTrue(destination.listFiles().isNullOrEmpty())
+        } finally {
+            destination.deleteRecursively()
+        }
+    }
+
 }
