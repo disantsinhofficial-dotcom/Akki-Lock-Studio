@@ -7,9 +7,32 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** Applies the shared visual style fields stored by the editor to wallpaper Paint. */
 internal object LayerStyleRenderer {
+    private val customTypefaceCache = ConcurrentHashMap<String, Typeface>()
+
+    private fun resolveTypeface(layer: JSONObject, fontName: String, style: Int, weight: Int, italic: Boolean): Typeface {
+        val customPath = layer.optString("fontAssetPath", "")
+        if (customPath.isNotBlank()) {
+            val custom = runCatching {
+                customTypefaceCache[customPath] ?: Typeface.createFromFile(File(customPath)).also {
+                    customTypefaceCache[customPath] = it
+                }
+            }.getOrNull()
+            if (custom != null) {
+                return if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(custom, weight, italic)
+                else Typeface.create(custom, style)
+            }
+        }
+        return if (android.os.Build.VERSION.SDK_INT >= 28) {
+            Typeface.create(Typeface.create(fontName, style), weight, italic)
+        } else {
+            Typeface.create(fontName, style)
+        }
+    }
     fun preparePaint(
         paint: Paint,
         layer: JSONObject,
@@ -32,11 +55,7 @@ internal object LayerStyleRenderer {
         val weight = layer.optInt("fontWeight", if (style == Typeface.BOLD || style == Typeface.BOLD_ITALIC) 700 else 400)
             .coerceIn(100, 900)
         val italic = style == Typeface.ITALIC || style == Typeface.BOLD_ITALIC
-        paint.typeface = if (android.os.Build.VERSION.SDK_INT >= 28) {
-            Typeface.create(Typeface.create(fontName, style), weight, italic)
-        } else {
-            Typeface.create(fontName, style)
-        }
+        paint.typeface = resolveTypeface(layer, fontName, style, weight, italic)
         paint.textAlign = when (layer.optString("textAlign", "LEFT").uppercase()) {
             "CENTER" -> Paint.Align.CENTER
             "RIGHT" -> Paint.Align.RIGHT
