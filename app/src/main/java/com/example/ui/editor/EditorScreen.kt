@@ -174,6 +174,25 @@ fun EditorScreen(
         }
     }
 
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val targetLayer = layers.firstOrNull { it.id == selectedId }
+        if (uri != null && targetLayer != null) runCatching {
+            val displayName = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0 && cursor.moveToFirst()) cursor.getString(nameIndex) else null
+            } ?: "Imported Font"
+            val extension = displayName.substringAfterLast('.', "").lowercase()
+            require(extension == "ttf" || extension == "otf") { "Please choose a TTF or OTF font file" }
+            val directory = File(context.filesDir, "project_assets/fonts").apply { mkdirs() }
+            val destination = File(directory, "font_" + System.currentTimeMillis() + "." + extension)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                destination.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("Unable to read selected font")
+            require(destination.length() in 1..(32L * 1024L * 1024L)) { "Font file is empty or too large" }
+            onUpdateLayer(targetLayer.copy(fontAssetPath = destination.absolutePath, fontAssetId = destination.nameWithoutExtension, fontName = displayName.substringBeforeLast('.')))
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Could not import font", android.widget.Toast.LENGTH_LONG).show() }
+    }
+
     val selected = layers.firstOrNull { it.id == selectedId }
 
     fun duplicateSelection(source: List<LayerModel>) {
@@ -301,6 +320,7 @@ fun EditorScreen(
                     IconButton(onClick = { exportPicker.launch(projectName + ".akki.zip") }) { Icon(Icons.Default.FileDownload, "Export project", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, "Add item", tint = Color(0xFFE6E6E6)) }
                     IconButton(onClick = { assetPicker.launch(arrayOf("image/*")) }) { Icon(Icons.Default.Image, "Import image/GIF", tint = Color(0xFFE6E6E6)) }
+                    IconButton(onClick = { if (selected != null && selected.type in setOf(LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT, LayerType.CLOCK)) fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/octet-stream", "*/*")) }) { Icon(Icons.Default.FontDownload, "Import TTF/OTF font", tint = if (selected?.fontAssetPath?.isNotBlank() == true) Color(0xFFB388FF) else Color(0xFFE6E6E6)) }
                     IconButton(onClick = { if (selected != null) showProperties = true }) { Icon(Icons.Default.Tune, "Object properties", tint = Color(0xFFE6E6E6)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF424242))
