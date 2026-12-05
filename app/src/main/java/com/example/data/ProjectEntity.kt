@@ -31,6 +31,11 @@ data class LayerModel(
     val textContent: String = "Akki Studio",
     val fontSize: Float = 24f,
     val fontName: String = "sans-serif",
+    /** Stable ID of an imported project font; blank means use the system font family. */
+    val fontAssetId: String = "",
+    val fontWeight: Int = 400,
+    val letterSpacing: Float = 0f,
+    val lineSpacing: Float = 1f,
     val assetPath: String = "",
     val blurRadius: Float = 0f,
     val glowRadius: Float = 0f,
