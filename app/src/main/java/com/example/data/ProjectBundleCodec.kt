@@ -23,14 +23,14 @@ object ProjectBundleCodec {
         val bundleAssets = linkedMapOf<String, ByteArray>()
         val assetRecords = mutableListOf<ProjectAsset>()
         var totalAssetBytes = 0L
-        val rewrittenLayers = document.layers.map { layer ->
-            if (layer.assetPath.isBlank()) return@map layer
-            val source = File(layer.assetPath).canonicalFile
+        fun addBundledAsset(sourcePath: String, displayName: String, animated: Boolean = false): String {
+            val source = File(sourcePath).canonicalFile
             require(source.isFile && source.path.startsWith(root.path + File.separator)) {
-                "Layer asset must be an existing file inside app storage"
+                "Project asset must be an existing file inside app storage"
             }
             val assetId = "asset_" + sha256(source.path).take(16)
-            val extension = source.extension.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
+            val extension = source.extension.lowercase(Locale.ROOT)
+                .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
             val relativePath = ASSET_PREFIX + assetId + "." + extension
             if (!bundleAssets.containsKey(relativePath)) {
                 val sourceLength = source.length()
@@ -42,13 +42,24 @@ object ProjectBundleCodec {
                 bundleAssets[relativePath] = bytes
                 assetRecords += ProjectAsset(
                     id = assetId,
-                    displayName = source.name,
+                    displayName = displayName.ifBlank { source.name },
                     relativePath = relativePath,
                     mimeType = mimeType(extension),
-                    isAnimated = layer.type == LayerType.GIF
+                    isAnimated = animated
                 )
             }
-            layer.copy(assetPath = relativePath)
+            return relativePath
+        }
+        val rewrittenLayers = document.layers.map { layer ->
+            val assetPath = layer.assetPath.takeIf(String::isNotBlank)?.let {
+                addBundledAsset(it, File(it).name, layer.type == LayerType.GIF)
+            } ?: ""
+            val fontAssetPath = layer.fontAssetPath.takeIf(String::isNotBlank)?.let {
+                val extension = File(it).extension.lowercase(Locale.ROOT)
+                require(extension == "ttf" || extension == "otf") { "Custom fonts must be TTF or OTF files" }
+                addBundledAsset(it, File(it).name)
+            } ?: ""
+            layer.copy(assetPath = assetPath, fontAssetPath = fontAssetPath)
         }
         var rewrittenCanvas = document.canvas
         if (document.canvas.backgroundAssetPath.isNotBlank()) {
@@ -145,8 +156,12 @@ object ProjectBundleCodec {
             require(target.parentFile == destination) { "Project asset destination is invalid" }
             relative to target
         }
-        val referencedPaths = document.layers.mapNotNull { it.assetPath.takeIf(String::isNotBlank) } +
-            listOfNotNull(document.canvas.backgroundAssetPath.takeIf(String::isNotBlank))
+        val referencedPaths = document.layers.flatMap { layer ->
+            listOfNotNull(
+                layer.assetPath.takeIf(String::isNotBlank),
+                layer.fontAssetPath.takeIf(String::isNotBlank)
+            )
+        } + listOfNotNull(document.canvas.backgroundAssetPath.takeIf(String::isNotBlank))
         require(referencedPaths.all { it in assetTargets }) {
             "Project layer or background references an asset missing from the archive"
         }
@@ -157,8 +172,9 @@ object ProjectBundleCodec {
             extractedPaths[relative] = target.absolutePath
         }
         val layers = document.layers.map { layer ->
-            if (layer.assetPath.isBlank()) layer else layer.copy(
-                assetPath = requireNotNull(extractedPaths[layer.assetPath])
+            layer.copy(
+                assetPath = layer.assetPath.takeIf(String::isNotBlank)?.let { requireNotNull(extractedPaths[it]) } ?: "",
+                fontAssetPath = layer.fontAssetPath.takeIf(String::isNotBlank)?.let { requireNotNull(extractedPaths[it]) } ?: ""
             )
         }
         val restoredBackground = document.canvas.backgroundAssetPath.takeIf(String::isNotBlank)?.let {
