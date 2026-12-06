@@ -1093,6 +1093,15 @@ fun EditorScreen(
                 OutlinedTextField(value = selected.fontStyle, onValueChange = { onUpdateLayer(selected.copy(fontStyle = it)) }, label = { Text("Font style (NORMAL/BOLD/ITALIC)") })
                 OutlinedTextField(value = selected.textAlign, onValueChange = { onUpdateLayer(selected.copy(textAlign = it.uppercase())) }, label = { Text("Text alignment (LEFT/CENTER/RIGHT)") })
                 OutlinedTextField(value = selected.gravity, onValueChange = { onUpdateLayer(selected.copy(gravity = it.uppercase())) }, label = { Text("Object gravity (TOP/CENTER/BOTTOM)") })
+                Text("QUICK EFFECT PRESETS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.example.data.TextEffectPreset.values().forEach { preset ->
+                        TextButton(
+                            onClick = { onUpdateLayer(com.example.data.TextEffectPresets.apply(selected, preset)) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) { Text(preset.title, fontSize = 10.sp) }
+                    }
+                }
                 Text("ADVANCED TEXT EFFECTS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 OutlinedTextField(value = selected.gradientStart, onValueChange = { onUpdateLayer(selected.copy(gradientStart = it)) }, label = { Text("Gradient start color") })
                 OutlinedTextField(value = selected.gradientEnd, onValueChange = { onUpdateLayer(selected.copy(gradientEnd = it)) }, label = { Text("Gradient end color") })
