@@ -1139,6 +1139,7 @@ fun EditorScreen(
                     ))
                 }
             },
+            onReplaceLayers = onReplaceLayers,
             onDismiss = { showFontLibrary = false }
         )
     }
