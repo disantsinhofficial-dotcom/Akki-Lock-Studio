@@ -499,7 +499,10 @@ class AkkiWallpaperService : WallpaperService() {
                         letterSpacingPx = layer.optDouble("letterSpacing", 0.0).toFloat(),
                         lineSpacing = layer.optDouble("lineSpacing", 1.0).toFloat(),
                         verticalGravity = layer.optString("gravity", "CENTER"),
-                        paragraphSpacingPx = layer.optDouble("paragraphSpacing", 0.0).toFloat()
+                        paragraphSpacingPx = layer.optDouble("paragraphSpacing", 0.0).toFloat(),
+                        overflowMode = layer.optString("textOverflowMode", "WRAP"),
+                        maxLines = layer.optInt("textMaxLines", 0),
+                        minFontSize = layer.optDouble("textMinFontSize", 8.0).toFloat()
                     )
                 }
             }
