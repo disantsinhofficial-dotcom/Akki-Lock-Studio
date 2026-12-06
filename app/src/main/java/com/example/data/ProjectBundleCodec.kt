@@ -184,10 +184,8 @@ object ProjectBundleCodec {
         val restoredBackground = document.canvas.backgroundAssetPath.takeIf(String::isNotBlank)?.let {
             requireNotNull(extractedPaths[it])
         } ?: ""
-        val fontReport = FontCompatibilityManager.checkImportCompatibility(layers)
-        require(fontReport.isCompatible) {
-            "Imported project contains missing or invalid custom fonts: ${(fontReport.missingFonts + fontReport.invalidFonts).joinToString { it.fontName }}"
-        }
+        // Preserve invalid custom-font references so the editor's Font Scanner can repair them.
+        // Structural archive/path validation above remains strict; only font compatibility is repairable.
         return document.copy(
             layers = layers,
             canvas = document.canvas.copy(backgroundAssetPath = restoredBackground)
