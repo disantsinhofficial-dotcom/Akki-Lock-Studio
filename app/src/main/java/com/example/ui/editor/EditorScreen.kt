@@ -1258,15 +1258,24 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             android.graphics.Paint.Align.RIGHT -> bounds.right
             else -> bounds.left
         }
-        com.example.wallpaper.LayerStyleRenderer.drawStyledTextBlock(
-            canvas,
-            layer.textContent,
-            bounds,
-            paint,
-            style,
-            letterSpacingPx = layer.letterSpacing * resources.displayMetrics.scaledDensity,
-            lineSpacing = layer.lineSpacing,
-            verticalGravity = layer.gravity
-        )
+        if (layer.type == LayerType.MORPHING_TEXT && kotlin.math.abs(layer.morphingCurveDegrees) >= 1f) {
+            if (layer.morphingFlip) canvas.scale(1f, -1f, bounds.centerX(), bounds.centerY())
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            val path = android.graphics.Path()
+            val curve = layer.morphingCurveDegrees.coerceIn(-180f, 180f)
+            path.addArc(android.graphics.RectF(bounds.left, bounds.top, bounds.right, bounds.bottom * 2f), 180f + curve / 2f, -curve)
+            com.example.wallpaper.LayerStyleRenderer.drawStyledTextOnPath(canvas, layer.textContent, path, 0f, 0f, paint, style)
+        } else {
+            com.example.wallpaper.LayerStyleRenderer.drawStyledTextBlock(
+                canvas,
+                layer.textContent,
+                bounds,
+                paint,
+                style,
+                letterSpacingPx = layer.letterSpacing * resources.displayMetrics.scaledDensity,
+                lineSpacing = layer.lineSpacing,
+                verticalGravity = layer.gravity
+            )
+        }
     }
 }
