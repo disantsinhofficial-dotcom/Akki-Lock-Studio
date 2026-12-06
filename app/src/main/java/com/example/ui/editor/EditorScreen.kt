@@ -682,6 +682,16 @@ fun EditorScreen(
                                         Slider(value = selected.lineSpacing.coerceIn(0.8f, 2.5f), onValueChange = { onUpdateLayer(selected.copy(lineSpacing = it)) }, valueRange = 0.8f..2.5f, modifier = Modifier.weight(1f))
                                         Text("%.1f".format(selected.lineSpacing), color = Color(0xFFE6E6E6), fontSize = 9.sp)
                                     }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Paragraph", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(52.dp))
+                                        Slider(value = selected.paragraphSpacing.coerceIn(0f, 80f), onValueChange = { onUpdateLayer(selected.copy(paragraphSpacing = it)) }, valueRange = 0f..80f, modifier = Modifier.weight(1f))
+                                        Text("${selected.paragraphSpacing.roundToInt()}px", color = Color(0xFFE6E6E6), fontSize = 9.sp)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf("NONE", "UNDERLINE", "STRIKETHROUGH", "UNDERLINE_STRIKETHROUGH").forEach { decoration ->
+                                            FilterChip(selected = selected.textDecoration == decoration, onClick = { onUpdateLayer(selected.copy(textDecoration = decoration)) }, label = { Text(when (decoration) { "UNDERLINE" -> "Underline"; "STRIKETHROUGH" -> "Strike"; "UNDERLINE_STRIKETHROUGH" -> "Both"; else -> "None" }, fontSize = 8.sp) })
+                                        }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         listOf("LEFT", "CENTER", "RIGHT").forEach { alignment ->
                                             FilterChip(selected = selected.textAlign.equals(alignment, true), onClick = { onUpdateLayer(selected.copy(textAlign = alignment)) }, label = { Text(alignment, fontSize = 8.sp) })
@@ -1266,6 +1276,7 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             put("shadowDx", layer.shadowDx); put("shadowDy", layer.shadowDy)
             put("glowRadius", layer.glowRadius); put("glowColor", layer.glowColor)
             put("textStrokeWidth", layer.textStrokeWidth); put("textStrokeColor", layer.textStrokeColor)
+            put("textDecoration", layer.textDecoration)
         }
         val color = runCatching { android.graphics.Color.parseColor(layer.colorHex) }.getOrDefault(android.graphics.Color.WHITE)
         paint.textSize = layer.fontSize.coerceIn(1f, 240f) * resources.displayMetrics.scaledDensity
@@ -1292,7 +1303,8 @@ private class StyledTextPreviewView(context: Context) : View(context) {
                 style,
                 letterSpacingPx = layer.letterSpacing * resources.displayMetrics.scaledDensity,
                 lineSpacing = layer.lineSpacing,
-                verticalGravity = layer.gravity
+                verticalGravity = layer.gravity,
+                paragraphSpacingPx = layer.paragraphSpacing * resources.displayMetrics.scaledDensity
             )
         }
     }
