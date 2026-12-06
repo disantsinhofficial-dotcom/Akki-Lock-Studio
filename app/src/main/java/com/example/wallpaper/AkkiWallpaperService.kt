@@ -402,7 +402,7 @@ class AkkiWallpaperService : WallpaperService() {
                         val path = android.graphics.Path()
                         val oval = RectF(animatedBounds.left, animatedBounds.top, animatedBounds.right, animatedBounds.bottom * 2f)
                         path.addArc(oval, 180f + curve / 2f, -curve)
-                        canvas.drawTextOnPath(text, path, 0f, 0f, paint)
+                        LayerStyleRenderer.drawStyledTextOnPath(canvas, text, path, 0f, 0f, paint, layer)
                     }
                     paint.textAlign = Paint.Align.LEFT
                 }
