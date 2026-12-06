@@ -46,6 +46,12 @@ data class LayerModel(
     val paragraphSpacing: Float = 0f,
     /** NONE, UNDERLINE, STRIKETHROUGH, or UNDERLINE_STRIKETHROUGH. */
     val textDecoration: String = "NONE",
+    /** WRAP, SHRINK, or CLIP text overflow handling. */
+    val textOverflowMode: String = "WRAP",
+    /** 0 means unlimited lines. */
+    val textMaxLines: Int = 0,
+    /** Lower font-size bound used by SHRINK overflow mode. */
+    val textMinFontSize: Float = 8f,
     val assetPath: String = "",
     val blurRadius: Float = 0f,
     val glowRadius: Float = 0f,
