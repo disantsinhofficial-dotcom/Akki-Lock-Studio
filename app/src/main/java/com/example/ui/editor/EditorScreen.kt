@@ -153,6 +153,19 @@ fun EditorScreen(
     background = remember(canvas.backgroundColor) { runCatching { Color(android.graphics.Color.parseColor(canvas.backgroundColor)) }.getOrDefault(Color(0xFF303030)) }
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
+    var showSaveTextPresetDialog by remember { mutableStateOf(false) }
+    var textPresetName by remember { mutableStateOf("") }
+    var savedTextPresets by remember {
+        mutableStateOf(com.example.data.SavedTextEffectPresetCodec.decode(
+            context.getSharedPreferences("akki_text_effect_presets", Context.MODE_PRIVATE)
+                .getString("saved_presets", "[]") ?: "[]"
+        ))
+    }
+    fun persistTextPresets(updated: List<com.example.data.SavedTextEffectPreset>) {
+        savedTextPresets = updated
+        context.getSharedPreferences("akki_text_effect_presets", Context.MODE_PRIVATE)
+            .edit().putString("saved_presets", com.example.data.SavedTextEffectPresetCodec.encode(updated)).apply()
+    }
     val densityScale = androidx.compose.ui.platform.LocalDensity.current.density
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -1103,6 +1116,26 @@ fun EditorScreen(
                         ) { Text(preset.title, fontSize = 10.sp) }
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("MY SAVED PRESETS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    TextButton(onClick = { textPresetName = ""; showSaveTextPresetDialog = true }) {
+                        Icon(Icons.Default.Save, contentDescription = null)
+                        Text("Save current")
+                    }
+                }
+                if (savedTextPresets.isEmpty()) {
+                    Text("No custom presets saved yet.", color = Color.LightGray, fontSize = 11.sp)
+                } else {
+                    savedTextPresets.forEachIndexed { index, preset ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(preset.name, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                            TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
+                            IconButton(onClick = { persistTextPresets(savedTextPresets.filterIndexed { i, _ -> i != index }) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete preset", tint = Color(0xFFFF8A80))
+                            }
+                        }
+                    }
+                }
                 Text("ADVANCED TEXT EFFECTS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 OutlinedTextField(value = selected.gradientStart, onValueChange = { onUpdateLayer(selected.copy(gradientStart = it)) }, label = { Text("Gradient start color") })
                 OutlinedTextField(value = selected.gradientEnd, onValueChange = { onUpdateLayer(selected.copy(gradientEnd = it)) }, label = { Text("Gradient end color") })
@@ -1150,6 +1183,33 @@ fun EditorScreen(
                 }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
+    }
+
+    if (showSaveTextPresetDialog && selected != null) {
+        AlertDialog(
+            onDismissRequest = { showSaveTextPresetDialog = false },
+            title = { Text("Save Text Effect Preset") },
+            text = {
+                OutlinedTextField(
+                    value = textPresetName,
+                    onValueChange = { textPresetName = it },
+                    label = { Text("Preset name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = textPresetName.trim()
+                    if (name.isNotEmpty()) {
+                        val preset = com.example.data.SavedTextEffectPreset.capture(name, selected)
+                        val updated = savedTextPresets.filterNot { it.name.equals(name, ignoreCase = true) } + preset
+                        persistTextPresets(updated)
+                        showSaveTextPresetDialog = false
+                    }
+                }, enabled = textPresetName.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveTextPresetDialog = false }) { Text("Cancel") } }
+        )
     }
 
     if (showFontLibrary) {
