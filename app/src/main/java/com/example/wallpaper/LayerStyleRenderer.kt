@@ -149,6 +149,11 @@ internal object LayerStyleRenderer {
         paint.alpha = alpha
     }
 
+    /** Build the same font, style and spacing metrics used by the editor preview. */
+    fun applyTextMetrics(paint: Paint, layer: JSONObject, density: Float = 1f) {
+        paint.textSize = layer.optDouble("fontSize", 24.0).toFloat().coerceIn(1f, 240f) * density
+        paint.letterSpacing = 0f
+    }
     /** Draw text along a path while applying the exact same glow, outline and shadow stack. */
     fun drawStyledTextOnPath(canvas: Canvas, text: String, path: android.graphics.Path,
         hOffset: Float, vOffset: Float, paint: Paint, layer: JSONObject) {
