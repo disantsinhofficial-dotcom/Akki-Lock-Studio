@@ -1107,6 +1107,27 @@ fun EditorScreen(
                 OutlinedTextField(value = selected.fontStyle, onValueChange = { onUpdateLayer(selected.copy(fontStyle = it)) }, label = { Text("Font style (NORMAL/BOLD/ITALIC)") })
                 OutlinedTextField(value = selected.textAlign, onValueChange = { onUpdateLayer(selected.copy(textAlign = it.uppercase())) }, label = { Text("Text alignment (LEFT/CENTER/RIGHT)") })
                 OutlinedTextField(value = selected.gravity, onValueChange = { onUpdateLayer(selected.copy(gravity = it.uppercase())) }, label = { Text("Object gravity (TOP/CENTER/BOTTOM)") })
+                Text("TEXT OVERFLOW", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf("WRAP", "SHRINK", "CLIP").forEach { mode ->
+                        FilterChip(
+                            selected = selected.textOverflowMode == mode,
+                            onClick = { onUpdateLayer(selected.copy(textOverflowMode = mode)) },
+                            label = { Text(mode, fontSize = 10.sp) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = selected.textMaxLines.toString(),
+                    onValueChange = { it.toIntOrNull()?.let { value -> onUpdateLayer(selected.copy(textMaxLines = value.coerceIn(0, 100))) } },
+                    label = { Text("Maximum lines (0 = unlimited)") }
+                )
+                Text("Minimum shrink font size: ${selected.textMinFontSize.roundToInt()} sp", color = Color.LightGray, fontSize = 11.sp)
+                Slider(
+                    value = selected.textMinFontSize.coerceIn(1f, 240f),
+                    onValueChange = { onUpdateLayer(selected.copy(textMinFontSize = it)) },
+                    valueRange = 1f..240f
+                )
                 Text("QUICK EFFECT PRESETS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     com.example.data.TextEffectPreset.values().forEach { preset ->
@@ -1354,6 +1375,9 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             put("glowRadius", layer.glowRadius); put("glowColor", layer.glowColor)
             put("textStrokeWidth", layer.textStrokeWidth); put("textStrokeColor", layer.textStrokeColor)
             put("textDecoration", layer.textDecoration)
+            put("textOverflowMode", layer.textOverflowMode)
+            put("textMaxLines", layer.textMaxLines)
+            put("textMinFontSize", layer.textMinFontSize)
         }
         val color = runCatching { android.graphics.Color.parseColor(layer.colorHex) }.getOrDefault(android.graphics.Color.WHITE)
         paint.textSize = layer.fontSize.coerceIn(1f, 240f) * resources.displayMetrics.scaledDensity
@@ -1381,7 +1405,10 @@ private class StyledTextPreviewView(context: Context) : View(context) {
                 letterSpacingPx = layer.letterSpacing * resources.displayMetrics.scaledDensity,
                 lineSpacing = layer.lineSpacing,
                 verticalGravity = layer.gravity,
-                paragraphSpacingPx = layer.paragraphSpacing * resources.displayMetrics.scaledDensity
+                paragraphSpacingPx = layer.paragraphSpacing * resources.displayMetrics.scaledDensity,
+                overflowMode = layer.textOverflowMode,
+                maxLines = layer.textMaxLines,
+                minFontSize = layer.textMinFontSize * resources.displayMetrics.scaledDensity
             )
         }
     }
