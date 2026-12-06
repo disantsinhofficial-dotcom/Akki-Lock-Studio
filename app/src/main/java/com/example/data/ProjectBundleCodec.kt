@@ -89,6 +89,10 @@ object ProjectBundleCodec {
             }
             rewrittenCanvas = rewrittenCanvas.copy(backgroundAssetPath = relativePath)
         }
+        val fontReport = FontCompatibilityManager.checkExportCompatibility(rewrittenLayers)
+        require(fontReport.isCompatible) {
+            "Project has missing or invalid custom fonts: ${(fontReport.missingFonts + fontReport.invalidFonts).joinToString { it.fontName }}"
+        }
         val portable = document.copy(layers = rewrittenLayers, assets = assetRecords, canvas = rewrittenCanvas)
         ZipOutputStream(output).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
@@ -180,6 +184,10 @@ object ProjectBundleCodec {
         val restoredBackground = document.canvas.backgroundAssetPath.takeIf(String::isNotBlank)?.let {
             requireNotNull(extractedPaths[it])
         } ?: ""
+        val fontReport = FontCompatibilityManager.checkImportCompatibility(layers)
+        require(fontReport.isCompatible) {
+            "Imported project contains missing or invalid custom fonts: ${(fontReport.missingFonts + fontReport.invalidFonts).joinToString { it.fontName }}"
+        }
         return document.copy(
             layers = layers,
             canvas = document.canvas.copy(backgroundAssetPath = restoredBackground)
