@@ -156,4 +156,49 @@ class ProjectBundleCodecTest {
         }
     }
 
+
+    @Test
+    fun importsProjectWithInvalidCustomFontForEditorRepair() {
+        val document = ProjectDocument(
+            layers = listOf(
+                LayerModel(
+                    id = "text",
+                    name = "Text",
+                    type = LayerType.TEXT,
+                    fontName = "Unavailable Font",
+                    fontAssetId = "font-missing",
+                    fontAssetPath = "assets/font.ttf"
+                )
+            ),
+            assets = listOf(
+                ProjectAsset(
+                    id = "font-missing",
+                    displayName = "font.ttf",
+                    relativePath = "assets/font.ttf",
+                    mimeType = "font/ttf"
+                )
+            )
+        )
+        val archive = ByteArrayOutputStream()
+        ZipOutputStream(archive).use { zip ->
+            zip.putNextEntry(ZipEntry("project.json"))
+            zip.write(ProjectDocumentCodec.encode(document).toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("assets/font.ttf"))
+            zip.write(byteArrayOf(1, 2, 3, 4))
+            zip.closeEntry()
+        }
+        val destination = Files.createTempDirectory("akki-bundle-invalid-font").toFile()
+        try {
+            val restored = ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
+            assertEquals("text", restored.layers.single().id)
+            val report = FontCompatibilityManager.checkImportCompatibility(restored.layers)
+            assertEquals(1, report.invalidFonts.size)
+            assertTrue(File(restored.layers.single().fontAssetPath).isFile)
+        } finally {
+            destination.deleteRecursively()
+        }
+    }
+
+
 }
