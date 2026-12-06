@@ -184,12 +184,13 @@ fun FontLibraryDialog(
                                 }
                             }
                             Button(
-                                enabled = fallbackFontPath in fontsByPath && compatibility.missingFonts.isNotEmpty(),
+                                enabled = fallbackFontPath in fontsByPath && (compatibility.missingFonts.isNotEmpty() || compatibility.invalidFonts.isNotEmpty()),
                                 onClick = {
-                                    val mapping = compatibility.missingFonts.associate { it.fontKey to fontsByPath.getValue(fallbackFontPath) }
+                                    val repairable = compatibility.missingFonts + compatibility.invalidFonts
+                                    val mapping = repairable.associate { it.fontKey to fontsByPath.getValue(fallbackFontPath) }
                                     runCatching { onReplaceLayers(FontCompatibilityManager.mapFonts(layers, mapping)) }
                                 }
-                            ) { Text("Replace all missing fonts") }
+                            ) { Text("Replace missing / invalid fonts") }
                         }
                     }
                 } else {
