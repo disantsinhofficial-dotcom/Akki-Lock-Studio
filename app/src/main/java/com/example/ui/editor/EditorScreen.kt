@@ -186,12 +186,29 @@ fun EditorScreen(
             val extension = displayName.substringAfterLast('.', "").lowercase()
             require(extension == "ttf" || extension == "otf") { "Please choose a TTF or OTF font file" }
             val directory = File(context.filesDir, "project_assets/fonts").apply { mkdirs() }
-            val destination = File(directory, "font_" + System.currentTimeMillis() + "." + extension)
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
-            } ?: error("Unable to read selected font")
-            require(FontAssetValidator.isValid(destination)) { "Invalid TTF/OTF font file or file exceeds 32 MB" }
-            onUpdateLayer(targetLayer.copy(fontAssetPath = destination.absolutePath, fontAssetId = destination.nameWithoutExtension, fontName = displayName.substringBeforeLast('.')))
+            val destination = File(directory, "font_" + java.util.UUID.randomUUID().toString().replace("-", "") + "." + extension)
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    destination.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var totalBytes = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= FontAssetValidator.MAX_FONT_BYTES) {
+                                "Font file exceeds 32 MB"
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                } ?: error("Unable to read selected font")
+                require(FontAssetValidator.isValid(destination)) { "Invalid TTF/OTF font file" }
+                onUpdateLayer(targetLayer.copy(fontAssetPath = destination.absolutePath, fontAssetId = destination.nameWithoutExtension, fontName = displayName.substringBeforeLast('.')))
+            } catch (error: Exception) {
+                destination.delete()
+                throw error
+            }
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Could not import font", android.widget.Toast.LENGTH_LONG).show() }
     }
 
