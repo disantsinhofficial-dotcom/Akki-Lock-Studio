@@ -194,18 +194,21 @@ internal object LayerStyleRenderer {
     /** Shared multi-line styled text layout used by the editor and wallpaper. */
     fun drawStyledTextBlock(
         canvas: Canvas, text: String, bounds: RectF, paint: Paint, layer: JSONObject,
-        letterSpacingPx: Float = 0f, lineSpacing: Float = 1f, verticalGravity: String = "CENTER"
+        letterSpacingPx: Float = 0f, lineSpacing: Float = 1f, verticalGravity: String = "CENTER",
+        paragraphSpacingPx: Float = 0f
     ) {
         val lines = text.split('\n')
         val metrics = paint.fontMetrics
         val lineHeight = (metrics.descent - metrics.ascent) * lineSpacing.coerceIn(0.8f, 2.5f)
-        val totalHeight = lineHeight * lines.size
+        val paragraphGap = paragraphSpacingPx.coerceIn(0f, 200f)
+        val totalHeight = lineHeight * lines.size + paragraphGap * lines.count { it.isBlank() }
         val firstBaseline = when (verticalGravity.uppercase()) {
             "TOP" -> bounds.top - metrics.ascent
             "BOTTOM" -> bounds.bottom - totalHeight + lineHeight - metrics.ascent
             else -> bounds.centerY() - totalHeight / 2f - metrics.ascent
         }
         val originalAlign = paint.textAlign
+        var verticalOffset = 0f
         lines.forEachIndexed { index, line ->
             val measured = if (letterSpacingPx == 0f || line.length < 2) paint.measureText(line)
                 else line.sumOf { paint.measureText(it.toString()).toDouble() }.toFloat() + letterSpacingPx * (line.length - 1)
@@ -218,9 +221,10 @@ internal object LayerStyleRenderer {
             var cursor = x
             line.forEachIndexed { charIndex, character ->
                 val glyph = character.toString()
-                drawStyledText(canvas, glyph, cursor, firstBaseline + index * lineHeight, paint, layer)
+                drawStyledText(canvas, glyph, cursor, firstBaseline + verticalOffset, paint, layer)
                 cursor += paint.measureText(glyph) + if (charIndex < line.lastIndex) letterSpacingPx else 0f
             }
+            verticalOffset += lineHeight + if (line.isBlank()) paragraphGap else 0f
         }
         paint.textAlign = originalAlign
     }
