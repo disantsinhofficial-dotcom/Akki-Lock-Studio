@@ -494,7 +494,12 @@ class AkkiWallpaperService : WallpaperService() {
                         Paint.Align.RIGHT -> animatedBounds.right
                         else -> animatedBounds.left
                     }
-                    LayerStyleRenderer.drawStyledText(canvas, text, textX, animatedBounds.top + paint.textSize, paint, layer)
+                    LayerStyleRenderer.drawStyledTextBlock(
+                        canvas, text, animatedBounds, paint, layer,
+                        letterSpacingPx = layer.optDouble("letterSpacing", 0.0).toFloat(),
+                        lineSpacing = layer.optDouble("lineSpacing", 1.0).toFloat(),
+                        verticalGravity = layer.optString("gravity", "CENTER")
+                    )
                 }
             }
             canvas.restoreToCount(save)
