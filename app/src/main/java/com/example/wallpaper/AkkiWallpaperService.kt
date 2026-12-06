@@ -397,7 +397,7 @@ class AkkiWallpaperService : WallpaperService() {
                     if (flipped) canvas.scale(1f, -1f, animatedBounds.centerX(), animatedBounds.centerY())
                     val curve = layer.optDouble("morphingCurveDegrees", 0.0).toFloat().coerceIn(-180f, 180f)
                     if (kotlin.math.abs(curve) < 1f) {
-                        canvas.drawText(text, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint)
+                        LayerStyleRenderer.drawStyledText(canvas, text, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint, layer)
                     } else {
                         val path = android.graphics.Path()
                         val oval = RectF(animatedBounds.left, animatedBounds.top, animatedBounds.right, animatedBounds.bottom * 2f)
@@ -420,7 +420,7 @@ class AkkiWallpaperService : WallpaperService() {
                         }
                         else -> java.text.SimpleDateFormat(format, Locale.getDefault()).format(java.util.Date())
                     }
-                    canvas.drawText(value, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                    LayerStyleRenderer.drawStyledText(canvas, value, animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
                 }
                 "COMPONENT" -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
@@ -438,13 +438,13 @@ class AkkiWallpaperService : WallpaperService() {
                             "Battery " + ((level * 100) / total.coerceAtLeast(1)) + "%"
                         }
                     }
-                    canvas.drawText(value, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                    LayerStyleRenderer.drawStyledText(canvas, value, animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
                 }
                 "CLOCK" -> {
                     paint.textSize = layer.optDouble("fontSize", 72.0).toFloat()
                     paint.typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                     val now = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-                    canvas.drawText(now, animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                    LayerStyleRenderer.drawStyledText(canvas, now, animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
                 }
                 "BATTERY" -> {
                     val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -453,7 +453,7 @@ class AkkiWallpaperService : WallpaperService() {
                     val percent = if (level >= 0 && scaleValue > 0) level * 100 / scaleValue else 0
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.textAlign = Paint.Align.LEFT
-                    canvas.drawText(percent.toString() + "%", animatedBounds.left, animatedBounds.top + paint.textSize, paint)
+                    LayerStyleRenderer.drawStyledText(canvas, percent.toString() + "%", animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
                 }
                 "PROGRESS" -> {
                     val maxValue = layer.optDouble("progressMax", 100.0).toFloat().coerceAtLeast(0.001f)
@@ -478,7 +478,7 @@ class AkkiWallpaperService : WallpaperService() {
                     paint.textSize = layer.optDouble("fontSize", 32.0).toFloat()
                     paint.textAlign = Paint.Align.CENTER
                     val glyph = layer.optString("textContent", layer.optString("name", "★"))
-                    canvas.drawText(glyph, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint)
+                    LayerStyleRenderer.drawStyledText(canvas, glyph, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint, layer)
                     paint.textAlign = Paint.Align.LEFT
                 }
                 "IMAGE" -> drawStaticImage(canvas, layer.optString("assetPath", ""), animatedBounds)
@@ -494,7 +494,7 @@ class AkkiWallpaperService : WallpaperService() {
                         Paint.Align.RIGHT -> animatedBounds.right
                         else -> animatedBounds.left
                     }
-                    canvas.drawText(text, textX, animatedBounds.top + paint.textSize, paint)
+                    LayerStyleRenderer.drawStyledText(canvas, text, textX, animatedBounds.top + paint.textSize, paint, layer)
                 }
             }
             canvas.restoreToCount(save)
