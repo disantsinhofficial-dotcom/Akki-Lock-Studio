@@ -149,6 +149,39 @@ internal object LayerStyleRenderer {
         paint.alpha = alpha
     }
 
+    /** Shared multi-line styled text layout used by the editor and wallpaper. */
+    fun drawStyledTextBlock(
+        canvas: Canvas, text: String, bounds: RectF, paint: Paint, layer: JSONObject,
+        letterSpacingPx: Float = 0f, lineSpacing: Float = 1f, verticalGravity: String = "CENTER"
+    ) {
+        val lines = text.split('\n')
+        val metrics = paint.fontMetrics
+        val lineHeight = (metrics.descent - metrics.ascent) * lineSpacing.coerceIn(0.8f, 2.5f)
+        val totalHeight = lineHeight * lines.size
+        val firstBaseline = when (verticalGravity.uppercase()) {
+            "TOP" -> bounds.top - metrics.ascent
+            "BOTTOM" -> bounds.bottom - totalHeight + lineHeight - metrics.ascent
+            else -> bounds.centerY() - totalHeight / 2f - metrics.ascent
+        }
+        val originalAlign = paint.textAlign
+        lines.forEachIndexed { index, line ->
+            val measured = if (letterSpacingPx == 0f || line.length < 2) paint.measureText(line)
+                else line.sumOf { paint.measureText(it.toString()).toDouble() }.toFloat() + letterSpacingPx * (line.length - 1)
+            val x = when (originalAlign) {
+                Paint.Align.CENTER -> bounds.centerX() - measured / 2f
+                Paint.Align.RIGHT -> bounds.right - measured
+                else -> bounds.left
+            }
+            paint.textAlign = Paint.Align.LEFT
+            var cursor = x
+            line.forEachIndexed { charIndex, character ->
+                val glyph = character.toString()
+                drawStyledText(canvas, glyph, cursor, firstBaseline + index * lineHeight, paint, layer)
+                cursor += paint.measureText(glyph) + if (charIndex < line.lastIndex) letterSpacingPx else 0f
+            }
+        }
+        paint.textAlign = originalAlign
+    }
     fun drawShapeBorder(canvas: Canvas, bounds: RectF, layer: JSONObject, paint: Paint, oval: Boolean) {
         val width = layer.optDouble("borderWidth", 0.0).toFloat().coerceIn(0f, 100f)
         val color = parseColorOrNull(layer.optString("borderColor", "")) ?: return
