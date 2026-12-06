@@ -58,4 +58,36 @@ class FontCompatibilityManagerTest {
         assertFalse(FontCompatibilityManager.checkImportCompatibility(listOf(missing)).isCompatible)
         assertFalse(FontCompatibilityManager.checkExportCompatibility(listOf(missing)).isCompatible)
     }
+
+    @Test fun bulkMappingRejectsUnknownFontKeys() {
+        val dir = Files.createTempDirectory("font-unknown-key").toFile()
+        try {
+            val replacement = validFont(dir, "replacement.ttf")
+            val missing = File(dir, "gone.ttf").absolutePath
+            val layers = listOf(layer("a", "known", missing))
+            val error = runCatching {
+                FontCompatibilityManager.mapFonts(layers, mapOf("not-in-project" to replacement))
+            }.exceptionOrNull()
+            assertNotNull(error)
+            assertTrue(error?.message.orEmpty().contains("No project layers use font key"))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun bulkMappingValidatesEveryReplacementBeforeChangingLayers() {
+        val dir = Files.createTempDirectory("font-invalid-bulk").toFile()
+        try {
+            val valid = validFont(dir, "valid.ttf")
+            val invalid = File(dir, "broken.ttf").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val missingOne = File(dir, "gone-one.ttf").absolutePath
+            val missingTwo = File(dir, "gone-two.ttf").absolutePath
+            val layers = listOf(layer("a", "one", missingOne), layer("b", "two", missingTwo))
+            val error = runCatching {
+                FontCompatibilityManager.mapFonts(layers, mapOf("one" to valid, "two" to invalid))
+            }.exceptionOrNull()
+            assertNotNull(error)
+            assertEquals(missingOne, layers[0].fontAssetPath)
+            assertEquals(missingTwo, layers[1].fontAssetPath)
+        } finally { dir.deleteRecursively() }
+    }
+
 }
