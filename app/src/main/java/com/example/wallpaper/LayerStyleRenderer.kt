@@ -65,8 +65,16 @@ internal object LayerStyleRenderer {
         val start = parseColorOrNull(layer.optString("gradientStart", ""))
         val end = parseColorOrNull(layer.optString("gradientEnd", ""))
         if (start != null && end != null) {
+            val angle = Math.toRadians(layer.optDouble("gradientAngle", 45.0).coerceIn(0.0, 360.0))
+            val dx = kotlin.math.cos(angle).toFloat()
+            val dy = kotlin.math.sin(angle).toFloat()
+            val halfLength = (kotlin.math.abs(dx) * bounds.width() + kotlin.math.abs(dy) * bounds.height())
+                .coerceAtLeast(1f) / 2f
+            val centerX = bounds.centerX()
+            val centerY = bounds.centerY()
             paint.shader = LinearGradient(
-                bounds.left, bounds.top, bounds.right.coerceAtLeast(bounds.left + 1f), bounds.bottom,
+                centerX - dx * halfLength, centerY - dy * halfLength,
+                centerX + dx * halfLength, centerY + dy * halfLength,
                 start, end, Shader.TileMode.CLAMP
             )
         }
@@ -81,6 +89,64 @@ internal object LayerStyleRenderer {
                 shadowColor
             )
         }
+    }
+
+    /** Draws glow, outline and fill in a stable order while restoring caller Paint state. */
+    fun drawStyledText(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, layer: JSONObject) {
+        val originalColor = paint.color
+        val originalShader = paint.shader
+        val originalStyle = paint.style
+        val originalStrokeWidth = paint.strokeWidth
+        val originalJoin = paint.strokeJoin
+        val alpha = paint.alpha
+        val glowRadius = layer.optDouble("glowRadius", 0.0).toFloat().coerceIn(0f, 100f)
+        val glowColor = parseColorOrNull(layer.optString("glowColor", "")) ?: 0
+        val shadowRadius = layer.optDouble("shadowRadius", 0.0).toFloat().coerceIn(0f, 100f)
+        val shadowColor = parseColorOrNull(layer.optString("shadowColor", "")) ?: 0
+        val shadowDx = layer.optDouble("shadowDx", 0.0).toFloat().coerceIn(-500f, 500f)
+        val shadowDy = layer.optDouble("shadowDy", 0.0).toFloat().coerceIn(-500f, 500f)
+
+        if (glowRadius > 0f && glowColor != 0) {
+            paint.style = Paint.Style.FILL
+            paint.color = originalColor
+            paint.shader = originalShader
+            paint.setShadowLayer(glowRadius, 0f, 0f, glowColor)
+            canvas.drawText(text, x, y, paint)
+        }
+
+        val outlineWidth = layer.optDouble("textStrokeWidth", 0.0).toFloat().coerceIn(0f, 40f)
+        val outlineColor = parseColorOrNull(layer.optString("textStrokeColor", "")) ?: 0
+        if (outlineWidth > 0f && outlineColor != 0) {
+            paint.clearShadowLayer()
+            paint.shader = null
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.strokeWidth = outlineWidth
+            paint.color = outlineColor
+            paint.alpha = alpha
+            canvas.drawText(text, x, y, paint)
+        }
+
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = originalStrokeWidth
+        paint.strokeJoin = originalJoin
+        paint.color = originalColor
+        paint.shader = originalShader
+        if (shadowRadius > 0f && shadowColor != 0) {
+            paint.setShadowLayer(shadowRadius, shadowDx, shadowDy, shadowColor)
+        } else {
+            paint.clearShadowLayer()
+        }
+        paint.alpha = alpha
+        canvas.drawText(text, x, y, paint)
+
+        paint.clearShadowLayer()
+        paint.style = originalStyle
+        paint.strokeWidth = originalStrokeWidth
+        paint.strokeJoin = originalJoin
+        paint.color = originalColor
+        paint.shader = originalShader
+        paint.alpha = alpha
     }
 
     fun drawShapeBorder(canvas: Canvas, bounds: RectF, layer: JSONObject, paint: Paint, oval: Boolean) {
