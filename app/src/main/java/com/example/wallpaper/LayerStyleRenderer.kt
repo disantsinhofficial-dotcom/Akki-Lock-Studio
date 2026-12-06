@@ -56,6 +56,9 @@ internal object LayerStyleRenderer {
             .coerceIn(100, 900)
         val italic = style == Typeface.ITALIC || style == Typeface.BOLD_ITALIC
         paint.typeface = resolveTypeface(layer, fontName, style, weight, italic)
+        val decoration = layer.optString("textDecoration", "NONE").uppercase()
+        paint.isUnderlineText = decoration == "UNDERLINE" || decoration == "UNDERLINE_STRIKETHROUGH"
+        paint.isStrikeThruText = decoration == "STRIKETHROUGH" || decoration == "UNDERLINE_STRIKETHROUGH"
         paint.textAlign = when (layer.optString("textAlign", "LEFT").uppercase()) {
             "CENTER" -> Paint.Align.CENTER
             "RIGHT" -> Paint.Align.RIGHT
