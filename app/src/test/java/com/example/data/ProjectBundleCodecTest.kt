@@ -22,7 +22,7 @@ class ProjectBundleCodecTest {
                 layers = listOf(
                     LayerModel(id = "image", name = "Image", type = LayerType.IMAGE, assetPath = image.absolutePath),
                     LayerModel(id = "gif", name = "GIF", type = LayerType.GIF, assetPath = gif.absolutePath),
-                    LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK)
+                    LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK, letterSpacing = 2.5f, lineSpacing = 1.4f, paragraphSpacing = 16f, textDecoration = "UNDERLINE_STRIKETHROUGH")
                 ),
                 globals = listOf(ProjectGlobal("accent", "#FFFFFFFF"))
             )
@@ -33,6 +33,10 @@ class ProjectBundleCodecTest {
 
             assertEquals(document.layers.map { it.id }, restored.layers.map { it.id })
             assertEquals(document.globals, restored.globals)
+            assertEquals(document.layers[2].letterSpacing, restored.layers[2].letterSpacing)
+            assertEquals(document.layers[2].lineSpacing, restored.layers[2].lineSpacing)
+            assertEquals(document.layers[2].paragraphSpacing, restored.layers[2].paragraphSpacing)
+            assertEquals(document.layers[2].textDecoration, restored.layers[2].textDecoration)
             assertEquals(image.readBytes().toList(), File(restored.layers[0].assetPath).readBytes().toList())
             assertEquals(gif.readBytes().toList(), File(restored.layers[1].assetPath).readBytes().toList())
             assertTrue(restored.layers[0].assetPath.startsWith(destination.canonicalPath))
