@@ -498,7 +498,8 @@ class AkkiWallpaperService : WallpaperService() {
                         canvas, text, animatedBounds, paint, layer,
                         letterSpacingPx = layer.optDouble("letterSpacing", 0.0).toFloat(),
                         lineSpacing = layer.optDouble("lineSpacing", 1.0).toFloat(),
-                        verticalGravity = layer.optString("gravity", "CENTER")
+                        verticalGravity = layer.optString("gravity", "CENTER"),
+                        paragraphSpacingPx = layer.optDouble("paragraphSpacing", 0.0).toFloat()
                     )
                 }
             }
