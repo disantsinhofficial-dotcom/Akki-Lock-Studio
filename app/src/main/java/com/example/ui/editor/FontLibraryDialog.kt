@@ -25,6 +25,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.LayerModel
 import com.example.data.FontAssetValidator
+import com.example.data.FontCompatibilityManager
 import java.io.File
 
 private enum class FontCategory(val label: String) {
@@ -49,6 +50,7 @@ fun FontLibraryDialog(
     layers: List<LayerModel>,
     selectedLayer: LayerModel?,
     onApply: (File) -> Unit,
+    onReplaceLayers: (List<LayerModel>) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -58,6 +60,8 @@ fun FontLibraryDialog(
     var category by remember { mutableStateOf(FontCategory.ALL) }
     var pendingDelete by remember { mutableStateOf<File?>(null) }
     var expandedDetails by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var fallbackFontPath by remember { mutableStateOf("") }
+    var showFallbackMenu by remember { mutableStateOf(false) }
     var favorites by remember {
         mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet().orEmpty())
     }
@@ -78,6 +82,9 @@ fun FontLibraryDialog(
         matchesQuery && matchesCategory
     }
     val referencedPaths = remember(layers) { layers.map { it.fontAssetPath }.filter(String::isNotBlank).toSet() }
+    val compatibility = remember(layers) { FontCompatibilityManager.scan(layers) }
+    val fontsByPath = remember(fonts) { fonts.associateBy { it.absolutePath } }
+    val restorableLayers = remember(layers) { layers.filter { it.originalFontAssetPath.isNotBlank() } }
 
     fun toggleFavorite(font: File) {
         val next = favorites.toMutableSet().apply {
@@ -151,6 +158,57 @@ fun FontLibraryDialog(
                 Spacer(Modifier.height(8.dp))
                 if (selectedLayer == null) {
                     Text("Select a text layer first to apply a font.", color = Color(0xFFFFCC80), fontSize = 12.sp)
+                }
+                if (compatibility.missingFonts.isNotEmpty() || compatibility.invalidFonts.isNotEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2932))) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Text("Project Font Scanner", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text("${compatibility.missingFonts.size} missing font(s), ${compatibility.invalidFonts.size} invalid font(s)", color = Color(0xFFFFCC80), fontSize = 12.sp)
+                            compatibility.missingFonts.forEach { issue ->
+                                Text("${issue.fontName} • ${issue.layerIds.size} layer(s)", color = Color.White, fontSize = 12.sp)
+                            }
+                            compatibility.invalidFonts.forEach { issue ->
+                                Text("${issue.fontName} • invalid file", color = Color(0xFFFFAB91), fontSize = 12.sp)
+                            }
+                            Box {
+                                OutlinedButton(onClick = { showFallbackMenu = true }, enabled = fonts.isNotEmpty()) {
+                                    Text(fontsByPath[fallbackFontPath]?.nameWithoutExtension ?: "Choose replacement font")
+                                }
+                                DropdownMenu(expanded = showFallbackMenu, onDismissRequest = { showFallbackMenu = false }) {
+                                    fonts.forEach { candidate ->
+                                        DropdownMenuItem(
+                                            text = { Text(candidate.nameWithoutExtension) },
+                                            onClick = { fallbackFontPath = candidate.absolutePath; showFallbackMenu = false }
+                                        )
+                                    }
+                                }
+                            }
+                            Button(
+                                enabled = fallbackFontPath in fontsByPath && compatibility.missingFonts.isNotEmpty(),
+                                onClick = {
+                                    val mapping = compatibility.missingFonts.associate { it.fontKey to fontsByPath.getValue(fallbackFontPath) }
+                                    runCatching { onReplaceLayers(FontCompatibilityManager.mapFonts(layers, mapping)) }
+                                }
+                            ) { Text("Replace all missing fonts") }
+                        }
+                    }
+                } else {
+                    Text("Project Font Scanner: All custom fonts are available.", color = Color(0xFF9BE7B0), fontSize = 12.sp)
+                }
+                if (restorableLayers.isNotEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF263746))) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                            Text("Original font backups", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                            restorableLayers.forEach { layer ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${layer.name}: ${layer.originalFontName}", color = Color.LightGray, modifier = Modifier.weight(1f), fontSize = 11.sp)
+                                    TextButton(onClick = { onReplaceLayers(FontCompatibilityManager.restoreOriginalFont(layers, layer.id)) }) {
+                                        Text("Restore")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (filtered.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
