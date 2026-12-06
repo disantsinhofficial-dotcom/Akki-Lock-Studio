@@ -61,7 +61,8 @@ fun FontLibraryDialog(
     var pendingDelete by remember { mutableStateOf<File?>(null) }
     var expandedDetails by remember { mutableStateOf<Set<String>>(emptySet()) }
     var fallbackFontPath by remember { mutableStateOf("") }
-    var showFallbackMenu by remember { mutableStateOf(false) }
+    var expandedMappingKey by remember { mutableStateOf<String?>(null) }
+    var fontMappings by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var favorites by remember {
         mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet().orEmpty())
     }
@@ -159,38 +160,49 @@ fun FontLibraryDialog(
                 if (selectedLayer == null) {
                     Text("Select a text layer first to apply a font.", color = Color(0xFFFFCC80), fontSize = 12.sp)
                 }
-                if (compatibility.missingFonts.isNotEmpty() || compatibility.invalidFonts.isNotEmpty()) {
+                val repairableFonts = compatibility.missingFonts + compatibility.invalidFonts
+                if (repairableFonts.isNotEmpty()) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2932))) {
                         Column(Modifier.fillMaxWidth().padding(12.dp)) {
                             Text("Project Font Scanner", color = Color.White, style = MaterialTheme.typography.titleMedium)
                             Text("${compatibility.missingFonts.size} missing font(s), ${compatibility.invalidFonts.size} invalid font(s)", color = Color(0xFFFFCC80), fontSize = 12.sp)
-                            compatibility.missingFonts.forEach { issue ->
-                                Text("${issue.fontName} • ${issue.layerIds.size} layer(s)", color = Color.White, fontSize = 12.sp)
-                            }
-                            compatibility.invalidFonts.forEach { issue ->
-                                Text("${issue.fontName} • invalid file", color = Color(0xFFFFAB91), fontSize = 12.sp)
-                            }
-                            Box {
-                                OutlinedButton(onClick = { showFallbackMenu = true }, enabled = fonts.isNotEmpty()) {
-                                    Text(fontsByPath[fallbackFontPath]?.nameWithoutExtension ?: "Choose replacement font")
-                                }
-                                DropdownMenu(expanded = showFallbackMenu, onDismissRequest = { showFallbackMenu = false }) {
-                                    fonts.forEach { candidate ->
-                                        DropdownMenuItem(
-                                            text = { Text(candidate.nameWithoutExtension) },
-                                            onClick = { fallbackFontPath = candidate.absolutePath; showFallbackMenu = false }
-                                        )
+                            Text("Choose a separate replacement for each font, then apply all mappings together.", color = Color.LightGray, fontSize = 12.sp)
+                            repairableFonts.forEach { issue ->
+                                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                    Text("${issue.fontName} • ${issue.layerIds.size} layer(s)${if (issue in compatibility.invalidFonts) " • invalid" else " • missing"}", color = Color.White, fontSize = 12.sp)
+                                    Box {
+                                        OutlinedButton(
+                                            onClick = { expandedMappingKey = issue.fontKey },
+                                            enabled = fonts.isNotEmpty()
+                                        ) {
+                                            Text(fontMappings[issue.fontKey]?.let { fontsByPath[it]?.nameWithoutExtension } ?: "Choose replacement")
+                                        }
+                                        DropdownMenu(
+                                            expanded = expandedMappingKey == issue.fontKey,
+                                            onDismissRequest = { expandedMappingKey = null }
+                                        ) {
+                                            fonts.forEach { candidate ->
+                                                DropdownMenuItem(
+                                                    text = { Text(candidate.nameWithoutExtension) },
+                                                    onClick = {
+                                                        fontMappings = fontMappings + (issue.fontKey to candidate.absolutePath)
+                                                        expandedMappingKey = null
+                                                    }
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                             Button(
-                                enabled = fallbackFontPath in fontsByPath && (compatibility.missingFonts.isNotEmpty() || compatibility.invalidFonts.isNotEmpty()),
+                                enabled = repairableFonts.isNotEmpty() && repairableFonts.all { fontMappings[it.fontKey] in fontsByPath },
                                 onClick = {
-                                    val repairable = compatibility.missingFonts + compatibility.invalidFonts
-                                    val mapping = repairable.associate { it.fontKey to fontsByPath.getValue(fallbackFontPath) }
+                                    val mapping = repairableFonts.associate { issue ->
+                                        issue.fontKey to fontsByPath.getValue(fontMappings.getValue(issue.fontKey))
+                                    }
                                     runCatching { onReplaceLayers(FontCompatibilityManager.mapFonts(layers, mapping)) }
                                 }
-                            ) { Text("Replace missing / invalid fonts") }
+                            ) { Text("Apply all font mappings") }
                         }
                     }
                 } else {
