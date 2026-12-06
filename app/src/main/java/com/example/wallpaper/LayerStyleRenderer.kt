@@ -149,6 +149,43 @@ internal object LayerStyleRenderer {
         paint.alpha = alpha
     }
 
+    /** Draw text along a path while applying the exact same glow, outline and shadow stack. */
+    fun drawStyledTextOnPath(canvas: Canvas, text: String, path: android.graphics.Path,
+        hOffset: Float, vOffset: Float, paint: Paint, layer: JSONObject) {
+        val originalColor = paint.color
+        val originalShader = paint.shader
+        val originalStyle = paint.style
+        val originalStrokeWidth = paint.strokeWidth
+        val originalJoin = paint.strokeJoin
+        val alpha = paint.alpha
+        val glowRadius = layer.optDouble("glowRadius", 0.0).toFloat().coerceIn(0f, 100f)
+        val glowColor = parseColorOrNull(layer.optString("glowColor", "")) ?: 0
+        val shadowRadius = layer.optDouble("shadowRadius", 0.0).toFloat().coerceIn(0f, 100f)
+        val shadowColor = parseColorOrNull(layer.optString("shadowColor", "")) ?: 0
+        val shadowDx = layer.optDouble("shadowDx", 0.0).toFloat().coerceIn(-500f, 500f)
+        val shadowDy = layer.optDouble("shadowDy", 0.0).toFloat().coerceIn(-500f, 500f)
+        if (glowRadius > 0f && glowColor != 0) {
+            paint.style = Paint.Style.FILL; paint.color = originalColor; paint.shader = originalShader
+            paint.setShadowLayer(glowRadius, 0f, 0f, glowColor)
+            canvas.drawTextOnPath(text, path, hOffset, vOffset, paint)
+        }
+        val outlineWidth = layer.optDouble("textStrokeWidth", 0.0).toFloat().coerceIn(0f, 40f)
+        val outlineColor = parseColorOrNull(layer.optString("textStrokeColor", "")) ?: 0
+        if (outlineWidth > 0f && outlineColor != 0) {
+            paint.clearShadowLayer(); paint.shader = null; paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND; paint.strokeWidth = outlineWidth
+            paint.color = outlineColor; paint.alpha = alpha
+            canvas.drawTextOnPath(text, path, hOffset, vOffset, paint)
+        }
+        paint.style = Paint.Style.FILL; paint.strokeWidth = originalStrokeWidth
+        paint.strokeJoin = originalJoin; paint.color = originalColor; paint.shader = originalShader
+        if (shadowRadius > 0f && shadowColor != 0) paint.setShadowLayer(shadowRadius, shadowDx, shadowDy, shadowColor)
+        else paint.clearShadowLayer()
+        paint.alpha = alpha
+        canvas.drawTextOnPath(text, path, hOffset, vOffset, paint)
+        paint.clearShadowLayer(); paint.style = originalStyle; paint.strokeWidth = originalStrokeWidth
+        paint.strokeJoin = originalJoin; paint.color = originalColor; paint.shader = originalShader; paint.alpha = alpha
+    }
     /** Shared multi-line styled text layout used by the editor and wallpaper. */
     fun drawStyledTextBlock(
         canvas: Canvas, text: String, bounds: RectF, paint: Paint, layer: JSONObject,
