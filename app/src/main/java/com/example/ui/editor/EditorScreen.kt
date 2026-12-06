@@ -1258,7 +1258,15 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             android.graphics.Paint.Align.RIGHT -> bounds.right
             else -> bounds.left
         }
-        val baseline = bounds.centerY() - (paint.ascent() + paint.descent()) / 2f
-        com.example.wallpaper.LayerStyleRenderer.drawStyledText(canvas, layer.textContent, x, baseline, paint, style)
+        com.example.wallpaper.LayerStyleRenderer.drawStyledTextBlock(
+            canvas,
+            layer.textContent,
+            bounds,
+            paint,
+            style,
+            letterSpacingPx = layer.letterSpacing * resources.displayMetrics.scaledDensity,
+            lineSpacing = layer.lineSpacing,
+            verticalGravity = layer.gravity
+        )
     }
 }
