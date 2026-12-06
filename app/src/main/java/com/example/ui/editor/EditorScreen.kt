@@ -484,7 +484,11 @@ fun EditorScreen(
                                         )
                                     }
                                     when (layer.type) {
-                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> Text(layer.textContent, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, fontWeight = FontWeight(layer.fontWeight.coerceIn(100, 900)), fontStyle = if (layer.fontStyle.contains("ITALIC")) FontStyle.Italic else FontStyle.Normal, letterSpacing = layer.letterSpacing.sp, lineHeight = (layer.fontSize * layer.lineSpacing.coerceIn(0.8f, 2.5f)).sp, textAlign = when (layer.textAlign.uppercase()) { "CENTER" -> TextAlign.Center; "RIGHT" -> TextAlign.End; "JUSTIFY" -> TextAlign.Justify; else -> TextAlign.Start })
+                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> AndroidView(
+                                            factory = { StyledTextPreviewView(it) },
+                                            update = { it.setLayer(layer) },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
                                         LayerType.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
@@ -1223,4 +1227,38 @@ private class GifPreviewView(context: Context, private var source: String) : Vie
     }
 
     private fun decode(path: String): Movie? = runCatching { File(path).inputStream().use { Movie.decodeStream(it) } }.getOrNull()
+}
+
+
+/** Editor preview backed by the same Paint renderer used by the live wallpaper. */
+private class StyledTextPreviewView(context: Context) : View(context) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private var currentLayer: LayerModel? = null
+    fun setLayer(layer: LayerModel) { currentLayer = layer; invalidate() }
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val layer = currentLayer ?: return
+        if (width <= 0 || height <= 0) return
+        val style = org.json.JSONObject().apply {
+            put("fontName", layer.fontName); put("fontStyle", layer.fontStyle)
+            put("fontWeight", layer.fontWeight); put("fontAssetPath", layer.fontAssetPath)
+            put("textAlign", layer.textAlign); put("gradientStart", layer.gradientStart)
+            put("gradientEnd", layer.gradientEnd); put("gradientAngle", layer.gradientAngle)
+            put("shadowRadius", layer.shadowRadius); put("shadowColor", layer.shadowColor)
+            put("shadowDx", layer.shadowDx); put("shadowDy", layer.shadowDy)
+            put("glowRadius", layer.glowRadius); put("glowColor", layer.glowColor)
+            put("textStrokeWidth", layer.textStrokeWidth); put("textStrokeColor", layer.textStrokeColor)
+        }
+        val color = runCatching { android.graphics.Color.parseColor(layer.colorHex) }.getOrDefault(android.graphics.Color.WHITE)
+        paint.textSize = layer.fontSize.coerceIn(1f, 240f) * resources.displayMetrics.scaledDensity
+        val bounds = android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
+        com.example.wallpaper.LayerStyleRenderer.preparePaint(paint, style, bounds, color, (layer.alpha.coerceIn(0f, 1f) * 255).toInt())
+        val x = when (paint.textAlign) {
+            android.graphics.Paint.Align.CENTER -> bounds.centerX()
+            android.graphics.Paint.Align.RIGHT -> bounds.right
+            else -> bounds.left
+        }
+        val baseline = bounds.centerY() - (paint.ascent() + paint.descent()) / 2f
+        com.example.wallpaper.LayerStyleRenderer.drawStyledText(canvas, layer.textContent, x, baseline, paint, style)
+    }
 }
