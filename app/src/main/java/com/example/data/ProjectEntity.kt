@@ -35,6 +35,10 @@ data class LayerModel(
     val fontAssetId: String = "",
     /** Absolute app-private path to an imported TTF/OTF font; rewritten inside project bundles. */
     val fontAssetPath: String = "",
+    /** Previous custom-font reference retained so a replacement can be reverted. */
+    val originalFontName: String = "",
+    val originalFontAssetId: String = "",
+    val originalFontAssetPath: String = "",
     val fontWeight: Int = 400,
     val letterSpacing: Float = 0f,
     val lineSpacing: Float = 1f,
