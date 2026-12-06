@@ -89,7 +89,7 @@ object ProjectBundleCodec {
             }
             rewrittenCanvas = rewrittenCanvas.copy(backgroundAssetPath = relativePath)
         }
-        val fontReport = FontCompatibilityManager.checkExportCompatibility(rewrittenLayers)
+        val fontReport = FontCompatibilityManager.checkExportCompatibility(document.layers)
         require(fontReport.isCompatible) {
             "Project has missing or invalid custom fonts: ${(fontReport.missingFonts + fontReport.invalidFonts).joinToString { it.fontName }}"
         }
