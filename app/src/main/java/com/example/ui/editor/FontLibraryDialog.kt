@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.LayerModel
+import com.example.data.FontAssetValidator
 import java.io.File
 
 @Composable
@@ -31,14 +32,32 @@ fun FontLibraryDialog(
 ) {
     var refreshKey by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<File?>(null) }
     val fonts = remember(fontDirectory, refreshKey) {
         fontDirectory.listFiles()
-            ?.filter { it.isFile && it.extension.lowercase() in setOf("ttf", "otf") }
+            ?.filter { it.extension.lowercase() in setOf("ttf", "otf") && FontAssetValidator.isValid(it) }
             ?.sortedBy { it.name.lowercase() }
             .orEmpty()
     }
     val filtered = fonts.filter { it.nameWithoutExtension.contains(query, ignoreCase = true) }
     val referencedPaths = remember(layers) { layers.map { it.fontAssetPath }.filter(String::isNotBlank).toSet() }
+
+    pendingDelete?.let { font ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete font?") },
+            text = { Text("Delete ${font.nameWithoutExtension} from this device? This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (font.absolutePath !in referencedPaths && font.delete()) refreshKey++
+                    pendingDelete = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -99,7 +118,7 @@ fun FontLibraryDialog(
                                         ) { Text("Apply") }
                                         IconButton(
                                             enabled = !inUse,
-                                            onClick = { if (font.delete()) refreshKey++ }
+                                            onClick = { pendingDelete = font }
                                         ) {
                                             Icon(Icons.Default.Delete, contentDescription = "Delete unused font", tint = if (inUse) Color.DarkGray else Color(0xFFFF8A80))
                                         }
