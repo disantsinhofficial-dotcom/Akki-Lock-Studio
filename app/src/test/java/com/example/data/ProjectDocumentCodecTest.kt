@@ -8,7 +8,7 @@ class ProjectDocumentCodecTest {
     @Test
     fun roundTripsLayersAssetsGlobalsAndCanvas() {
         val document = ProjectDocument(
-            layers = listOf(LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK, gradientStart = "#FFFF0000", gradientEnd = "#FF0000FF", gradientAngle = 135f, textStrokeColor = "#FFFFFFFF", textStrokeWidth = 2.5f, glowColor = "#FF00FFFF", glowRadius = 12f, shadowColor = "#FF111111", shadowRadius = 8f, shadowDx = 3f, shadowDy = 4f)),
+            layers = listOf(LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK, gradientStart = "#FFFF0000", gradientEnd = "#FF0000FF", gradientAngle = 135f, textStrokeColor = "#FFFFFFFF", textStrokeWidth = 2.5f, glowColor = "#FF00FFFF", glowRadius = 12f, shadowColor = "#FF111111", shadowRadius = 8f, shadowDx = 3f, shadowDy = 4f, paragraphSpacing = 18f, textDecoration = "UNDERLINE_STRIKETHROUGH")),
             assets = listOf(ProjectAsset("bg", "Background", "assets/background.webp", "image/webp")),
             globals = listOf(ProjectGlobal("accent", "#FF00FF00")),
             canvas = ProjectCanvas(720, 1600, "#FF101010")
