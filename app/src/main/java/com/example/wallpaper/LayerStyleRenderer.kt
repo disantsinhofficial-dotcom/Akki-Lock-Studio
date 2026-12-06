@@ -194,13 +194,63 @@ internal object LayerStyleRenderer {
         paint.clearShadowLayer(); paint.style = originalStyle; paint.strokeWidth = originalStrokeWidth
         paint.strokeJoin = originalJoin; paint.color = originalColor; paint.shader = originalShader; paint.alpha = alpha
     }
-    /** Shared multi-line styled text layout used by the editor and wallpaper. */
+    /** Shared wrapping, clipping and shrink-to-fit layout used by editor and wallpaper. */
     fun drawStyledTextBlock(
         canvas: Canvas, text: String, bounds: RectF, paint: Paint, layer: JSONObject,
         letterSpacingPx: Float = 0f, lineSpacing: Float = 1f, verticalGravity: String = "CENTER",
-        paragraphSpacingPx: Float = 0f
+        paragraphSpacingPx: Float = 0f, overflowMode: String = "WRAP",
+        maxLines: Int = 0, minFontSize: Float = 8f
     ) {
-        val lines = text.split('\n')
+        val originalAlign = paint.textAlign
+        val originalSize = paint.textSize
+        val mode = overflowMode.uppercase()
+        val limit = maxLines.coerceIn(0, 100)
+        fun measure(value: String): Float =
+            if (letterSpacingPx == 0f || value.length < 2) paint.measureText(value)
+            else value.sumOf { paint.measureText(it.toString()).toDouble() }.toFloat() + letterSpacingPx * (value.length - 1)
+        fun wrapParagraph(value: String): List<String> {
+            if (mode == "CLIP") return listOf(value)
+            val result = mutableListOf<String>()
+            var line = ""
+            value.split(Regex("\\s+")).forEach { word ->
+                if (word.isEmpty()) return@forEach
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (line.isNotEmpty() && measure(candidate) > bounds.width()) {
+                    result += line
+                    line = word
+                } else line = candidate
+                if (measure(line) > bounds.width() && line.length > 1) {
+                    var fragment = ""
+                    line.forEach { ch ->
+                        if (fragment.isNotEmpty() && measure(fragment + ch) > bounds.width()) {
+                            result += fragment
+                            fragment = ch.toString()
+                        } else fragment += ch
+                    }
+                    line = fragment
+                }
+            }
+            result += line
+            return result
+        }
+        fun layoutLines(): List<String> = text.split('\n').flatMap { paragraph ->
+            if (paragraph.isBlank()) listOf("") else wrapParagraph(paragraph)
+        }
+        var lines = layoutLines()
+        if (limit > 0 && lines.size > limit) lines = lines.take(limit)
+        if (mode == "SHRINK") {
+            val floor = minFontSize.coerceIn(1f, originalSize)
+            val spacing = lineSpacing.coerceIn(0.8f, 2.5f)
+            while (paint.textSize > floor) {
+                val metrics = paint.fontMetrics
+                val height = (metrics.descent - metrics.ascent) * spacing * lines.size +
+                    paragraphSpacingPx.coerceIn(0f, 200f) * lines.count { it.isBlank() }
+                if (lines.all { measure(it) <= bounds.width() } && height <= bounds.height()) break
+                paint.textSize = (paint.textSize - 1f).coerceAtLeast(floor)
+            }
+            lines = layoutLines()
+            if (limit > 0 && lines.size > limit) lines = lines.take(limit)
+        }
         val metrics = paint.fontMetrics
         val lineHeight = (metrics.descent - metrics.ascent) * lineSpacing.coerceIn(0.8f, 2.5f)
         val paragraphGap = paragraphSpacingPx.coerceIn(0f, 200f)
@@ -210,11 +260,11 @@ internal object LayerStyleRenderer {
             "BOTTOM" -> bounds.bottom - totalHeight + lineHeight - metrics.ascent
             else -> bounds.centerY() - totalHeight / 2f - metrics.ascent
         }
-        val originalAlign = paint.textAlign
+        val save = canvas.save()
+        canvas.clipRect(bounds)
         var verticalOffset = 0f
-        lines.forEachIndexed { index, line ->
-            val measured = if (letterSpacingPx == 0f || line.length < 2) paint.measureText(line)
-                else line.sumOf { paint.measureText(it.toString()).toDouble() }.toFloat() + letterSpacingPx * (line.length - 1)
+        lines.forEach { line ->
+            val measured = measure(line)
             val x = when (originalAlign) {
                 Paint.Align.CENTER -> bounds.centerX() - measured / 2f
                 Paint.Align.RIGHT -> bounds.right - measured
@@ -229,7 +279,9 @@ internal object LayerStyleRenderer {
             }
             verticalOffset += lineHeight + if (line.isBlank()) paragraphGap else 0f
         }
+        canvas.restoreToCount(save)
         paint.textAlign = originalAlign
+        paint.textSize = originalSize
     }
     fun drawShapeBorder(canvas: Canvas, bounds: RectF, layer: JSONObject, paint: Paint, oval: Boolean) {
         val width = layer.optDouble("borderWidth", 0.0).toFloat().coerceIn(0f, 100f)
