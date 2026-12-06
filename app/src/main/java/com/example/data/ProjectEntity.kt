@@ -42,6 +42,10 @@ data class LayerModel(
     val fontWeight: Int = 400,
     val letterSpacing: Float = 0f,
     val lineSpacing: Float = 1f,
+    /** Extra vertical gap added after blank lines to separate text paragraphs. */
+    val paragraphSpacing: Float = 0f,
+    /** NONE, UNDERLINE, STRIKETHROUGH, or UNDERLINE_STRIKETHROUGH. */
+    val textDecoration: String = "NONE",
     val assetPath: String = "",
     val blurRadius: Float = 0f,
     val glowRadius: Float = 0f,
