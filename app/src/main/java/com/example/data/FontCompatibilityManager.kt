@@ -67,8 +67,13 @@ object FontCompatibilityManager {
         }
     }
 
-    /** Maps multiple missing font keys in one pass; unknown keys are left unchanged. */
+    /** Maps multiple font keys in one pass; every key must reference at least one project layer. */
     fun mapFonts(layers: List<LayerModel>, mapping: Map<String, File>): List<LayerModel> {
+        val usedKeys = layers.filter { it.fontAssetPath.isNotBlank() }
+            .map { it.fontAssetId.ifBlank { it.fontAssetPath } }.toSet()
+        mapping.keys.forEach { key ->
+            require(key in usedKeys) { "No project layers use font key: $key" }
+        }
         mapping.forEach { (_, file) ->
             require(FontAssetValidator.isValid(file)) { "Every mapped font must be a valid TTF or OTF font" }
         }
