@@ -1443,7 +1443,11 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             val path = android.graphics.Path()
             val curve = layer.morphingCurveDegrees.coerceIn(-180f, 180f)
             path.addArc(android.graphics.RectF(bounds.left, bounds.top, bounds.right, bounds.bottom * 2f), 180f + curve / 2f, -curve)
-            com.example.wallpaper.LayerStyleRenderer.drawStyledTextOnPath(canvas, layer.textContent, path, 0f, 0f, paint, style)
+            com.example.wallpaper.LayerStyleRenderer.drawAnimatedTextOnPath(
+                canvas, layer.textContent, path, paint, style,
+                layer.textAnimationMode, layer.textAnimationStyle, layer.textAnimationDirection,
+                previewElapsedMs, layer.animationDuration, layer.textAnimationStaggerMs
+            )
         } else {
             com.example.wallpaper.LayerStyleRenderer.drawStyledTextBlock(
                 canvas,
