@@ -78,4 +78,34 @@ class SavedTextAnimationPresetsTest {
         }
     }
 
+    @Test fun codecKeepsValidUnicodeEntriesAndSkipsMalformedRows() {
+        val json = """[
+            {"name":"心 • Neon","mode":"character","style":"bounce","direction":"down","staggerMs":99999,"durationMs":0,"startDelayMs":70000},
+            {"name":" ","mode":"WORD","style":"FADE","direction":"UP"},
+            {"name":"Broken","mode":"UNKNOWN","style":"FADE","direction":"UP"},
+            null
+        ]"""
+        val decoded = SavedTextAnimationPresetCodec.decode(json)
+        assertEquals(1, decoded.size)
+        assertEquals("心 • Neon", decoded.single().name)
+        assertEquals("CHARACTER", decoded.single().mode)
+        assertEquals("BOUNCE", decoded.single().style)
+        assertEquals("DOWN", decoded.single().direction)
+        assertEquals(2_000L, decoded.single().staggerMs)
+        assertEquals(1L, decoded.single().durationMs)
+        assertEquals(60_000L, decoded.single().startDelayMs)
+    }
+
+    @Test fun everyBuiltInPresetCanBeAppliedWithoutChangingLayerIdentity() {
+        SavedTextAnimationPreset.builtIns.forEach { preset ->
+            val target = sampleLayer().copy(id = "keep-id", textContent = "Keep this")
+            val applied = preset.applyTo(target)
+            assertEquals("keep-id", applied.id)
+            assertEquals("Keep this", applied.textContent)
+            assertEquals(preset.mode, applied.textAnimationMode)
+            assertEquals(preset.style, applied.textAnimationStyle)
+            assertEquals(preset.direction, applied.textAnimationDirection)
+        }
+    }
+
 }
