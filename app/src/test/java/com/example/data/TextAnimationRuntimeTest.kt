@@ -7,9 +7,9 @@ import org.junit.Test
 
 class TextAnimationRuntimeTest {
     @Test fun characterModeCountsUnicodeCodePoints() {
-        val frame = TextAnimationRuntime.evaluate("A😀B", "CHARACTER", 100L, 300L, 0L)
+        val frame = TextAnimationRuntime.evaluate("A😀B", "CHARACTER", 50L, 300L, 0L)
         assertEquals(3, frame.totalUnits)
-        assertEquals(1, frame.visibleUnits)
+        assertEquals(3, frame.visibleUnits)
     }
 
     @Test fun wordModeCountsWordsAndAppliesStagger() {
