@@ -168,6 +168,9 @@ fun EditorScreen(
     }
     var showSaveAnimationPresetDialog by remember { mutableStateOf(false) }
     var animationPresetName by remember { mutableStateOf("") }
+    var showRenameAnimationPresetDialog by remember { mutableStateOf(false) }
+    var renameAnimationPresetIndex by remember { mutableIntStateOf(-1) }
+    var renameAnimationPresetName by remember { mutableStateOf("") }
     var savedAnimationPresets by remember {
         mutableStateOf(com.example.data.SavedTextAnimationPresetCodec.decode(
             context.getSharedPreferences("akki_text_animation_presets", Context.MODE_PRIVATE)
@@ -217,9 +220,11 @@ fun EditorScreen(
                 ?: error("Unable to read preset file")
             val imported = com.example.data.SavedTextAnimationPresetCodec.decode(json)
             require(imported.isNotEmpty()) { "No valid animation presets found in this file" }
+            val beforeCount = savedAnimationPresets.size
             val merged = (savedAnimationPresets + imported).distinctBy { it.name.lowercase() }
+            val addedCount = merged.size - beforeCount
             persistAnimationPresets(merged)
-            android.widget.Toast.makeText(context, "Imported ${merged.size - savedAnimationPresets.size + imported.size} preset(s)", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, "Imported $addedCount new preset(s)", android.widget.Toast.LENGTH_SHORT).show()
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Import failed", android.widget.Toast.LENGTH_LONG).show() }
     }
 
@@ -1244,7 +1249,17 @@ fun EditorScreen(
                                 }
                                 TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
                                 TextButton(onClick = {
-                                    val copyName = "${preset.name} Copy"
+                                    renameAnimationPresetIndex = index
+                                    renameAnimationPresetName = preset.name
+                                    showRenameAnimationPresetDialog = true
+                                }) { Text("Rename") }
+                                TextButton(onClick = {
+                                    var copyName = "${preset.name} Copy"
+                                    var suffix = 2
+                                    while (savedAnimationPresets.any { it.name.equals(copyName, ignoreCase = true) }) {
+                                        copyName = "${preset.name} Copy $suffix"
+                                        suffix++
+                                    }
                                     persistAnimationPresets(savedAnimationPresets + preset.duplicate(copyName))
                                 }) { Text("Duplicate") }
                                 IconButton(onClick = { persistAnimationPresets(savedAnimationPresets.filterIndexed { i, _ -> i != index }) }) {
@@ -1331,6 +1346,42 @@ fun EditorScreen(
                 }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
+    }
+
+    if (showRenameAnimationPresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameAnimationPresetDialog = false },
+            title = { Text("Rename Animation Preset") },
+            text = {
+                OutlinedTextField(
+                    value = renameAnimationPresetName,
+                    onValueChange = { renameAnimationPresetName = it },
+                    label = { Text("Preset name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleanName = renameAnimationPresetName.trim()
+                    if (cleanName.isNotEmpty() && renameAnimationPresetIndex in savedAnimationPresets.indices) {
+                        val collision = savedAnimationPresets.withIndex().any { (i, item) ->
+                            i != renameAnimationPresetIndex && item.name.equals(cleanName, ignoreCase = true)
+                        }
+                        if (!collision) {
+                            persistAnimationPresets(savedAnimationPresets.mapIndexed { i, item ->
+                                if (i == renameAnimationPresetIndex) item.renamed(cleanName) else item
+                            })
+                            showRenameAnimationPresetDialog = false
+                        } else {
+                            android.widget.Toast.makeText(context, "A preset with this name already exists", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }, enabled = renameAnimationPresetName.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameAnimationPresetDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showSaveAnimationPresetDialog && selected != null) {
