@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import com.example.data.TextAnimationRuntime
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -199,7 +200,13 @@ internal object LayerStyleRenderer {
         canvas: Canvas, text: String, bounds: RectF, paint: Paint, layer: JSONObject,
         letterSpacingPx: Float = 0f, lineSpacing: Float = 1f, verticalGravity: String = "CENTER",
         paragraphSpacingPx: Float = 0f, overflowMode: String = "WRAP",
-        maxLines: Int = 0, minFontSize: Float = 8f
+        maxLines: Int = 0, minFontSize: Float = 8f,
+        textAnimationMode: String = "NONE",
+        textAnimationStyle: String = "FADE",
+        textAnimationDirection: String = "UP",
+        textAnimationElapsedMs: Long = 0L,
+        textAnimationDurationMs: Long = 2000L,
+        textAnimationStaggerMs: Long = 35L
     ) {
         val originalAlign = paint.textAlign
         val originalSize = paint.textSize
@@ -260,11 +267,18 @@ internal object LayerStyleRenderer {
             "BOTTOM" -> bounds.bottom - totalHeight + lineHeight - metrics.ascent
             else -> bounds.centerY() - totalHeight / 2f - metrics.ascent
         }
+        val animationMode = textAnimationMode.uppercase()
+        val animationStyle = textAnimationStyle.uppercase()
+        val animationFrame = TextAnimationRuntime.evaluate(
+            text, animationMode, textAnimationElapsedMs, textAnimationDurationMs, textAnimationStaggerMs
+        )
+        val animated = animationMode in setOf("CHARACTER", "WORD", "TYPEWRITER", "STAGGER")
         val save = canvas.save()
         canvas.clipRect(bounds)
         var verticalOffset = 0f
-        var globalCharOffset = 0
-        var globalWordOffset = 0
+        var codePointOffset = 0
+        var cursorBaseline = firstBaseline
+        var cursorX = bounds.left
         lines.forEach { line ->
             val measured = measure(line)
             val x = when (originalAlign) {
@@ -274,12 +288,63 @@ internal object LayerStyleRenderer {
             }
             paint.textAlign = Paint.Align.LEFT
             var cursor = x
-            line.forEachIndexed { charIndex, character ->
-                val glyph = character.toString()
-                drawStyledText(canvas, glyph, cursor, firstBaseline + verticalOffset, paint, layer)
-                cursor += paint.measureText(glyph) + if (charIndex < line.lastIndex) letterSpacingPx else 0f
+            var lineCodePointOffset = 0
+            while (lineCodePointOffset < line.codePointCount(0, line.length)) {
+                val charOffset = line.offsetByCodePoints(0, lineCodePointOffset)
+                val glyph = String(Character.toChars(line.codePointAt(charOffset)))
+                val unitIndex = TextAnimationRuntime.unitIndexForCodePoint(text, animationMode, codePointOffset)
+                val progress = if (animated) animationFrame.unitProgress.getOrElse(unitIndex) { 0f } else 1f
+                val baseline = firstBaseline + verticalOffset
+                if (!animated || progress > 0f) {
+                    if (animationMode == "TYPEWRITER" && progress < 1f) {
+                        cursorX = cursor
+                        cursorBaseline = baseline
+                    } else {
+                        val eased = when (animationStyle) {
+                            "BOUNCE" -> (1f - kotlin.math.cos(progress * Math.PI).toFloat()) / 2f
+                            else -> progress
+                        }.coerceIn(0f, 1f)
+                        val distance = paint.textSize * (1f - eased) * 0.65f
+                        val dx = when (textAnimationDirection.uppercase()) {
+                            "LEFT" -> -distance
+                            "RIGHT" -> distance
+                            else -> 0f
+                        }
+                        val dy = when (textAnimationDirection.uppercase()) {
+                            "DOWN" -> distance
+                            "LEFT", "RIGHT" -> 0f
+                            else -> -distance
+                        }
+                        val alpha = if (animated && animationStyle == "FADE") (paint.alpha * progress).toInt().coerceIn(0, 255) else paint.alpha
+                        val previousAlpha = paint.alpha
+                        val glyphSave = canvas.save()
+                        canvas.translate(dx, dy)
+                        paint.alpha = alpha
+                        drawStyledText(canvas, glyph, cursor, baseline, paint, layer)
+                        paint.alpha = previousAlpha
+                        canvas.restoreToCount(glyphSave)
+                    }
+                } else if (animationMode == "TYPEWRITER") {
+                    cursorX = cursor
+                    cursorBaseline = baseline
+                }
+                cursor += paint.measureText(glyph) + if (lineCodePointOffset < line.codePointCount(0, line.length) - 1) letterSpacingPx else 0f
+                lineCodePointOffset++
+                codePointOffset++
             }
             verticalOffset += lineHeight + if (line.isBlank()) paragraphGap else 0f
+        }
+        if (animated && animationMode == "TYPEWRITER" && animationFrame.showCursor) {
+            val previousColor = paint.color
+            val previousAlpha = paint.alpha
+            val previousStyle = paint.style
+            paint.shader = null
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = (paint.textSize * 0.045f).coerceAtLeast(1f)
+            paint.color = previousColor
+            paint.alpha = previousAlpha
+            canvas.drawLine(cursorX, cursorBaseline - paint.textSize * 0.8f, cursorX, cursorBaseline + paint.textSize * 0.15f, paint)
+            paint.style = previousStyle
         }
         canvas.restoreToCount(save)
         paint.textAlign = originalAlign
