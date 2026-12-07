@@ -60,4 +60,22 @@ class SavedTextAnimationPresetsTest {
         )
         assertTrue(SavedTextAnimationPreset.builtIns.all { it.durationMs > 0L })
     }
+    @Test fun captureClampsTimingAndRejectsBlankRename() {
+        val source = sampleLayer().copy(
+            textAnimationStaggerMs = 99_999L,
+            animationDuration = 0L,
+            animationDelay = -10L
+        )
+        val captured = SavedTextAnimationPreset.capture("Bounded", source)
+        assertEquals(2_000L, captured.staggerMs)
+        assertEquals(1L, captured.durationMs)
+        assertEquals(0L, captured.startDelayMs)
+        try {
+            captured.renamed("   ")
+            throw AssertionError("Expected blank rename to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+    }
+
 }
