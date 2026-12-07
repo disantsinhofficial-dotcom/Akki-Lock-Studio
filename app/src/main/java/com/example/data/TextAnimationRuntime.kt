@@ -53,6 +53,37 @@ object TextAnimationRuntime {
         )
     }
 
+    data class SourceGlyphOffset(val codePointOffset: Int, val nextCharOffset: Int)
+
+    /**
+     * Wrapping collapses runs of whitespace and may move words to a new line. Resolve each
+     * rendered glyph back to its source position so animation timing remains tied to the
+     * original text (including emoji, explicit newlines and wrapped spaces).
+     */
+    fun findSourceGlyphOffset(text: String, glyph: String, searchFromCharOffset: Int): SourceGlyphOffset {
+        val start = searchFromCharOffset.coerceIn(0, text.length)
+        val found = if (glyph == " ") {
+            var cursor = start
+            var whitespace = -1
+            while (cursor < text.length) {
+                val cp = text.codePointAt(cursor)
+                if (Character.isWhitespace(cp)) {
+                    whitespace = cursor
+                    break
+                }
+                cursor += Character.charCount(cp)
+            }
+            whitespace
+        } else {
+            text.indexOf(glyph, start)
+        }
+        val safeIndex = if (found >= 0) found else start
+        val next = if (safeIndex < text.length) {
+            safeIndex + Character.charCount(text.codePointAt(safeIndex))
+        } else text.length
+        return SourceGlyphOffset(text.codePointCount(0, safeIndex), next)
+    }
+
     /** Returns the animation-unit index for a Unicode code-point offset. */
     fun unitIndexForCodePoint(text: String, mode: String, codePointOffset: Int): Int {
         val offset = codePointOffset.coerceAtLeast(0)
