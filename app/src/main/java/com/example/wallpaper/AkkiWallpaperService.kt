@@ -236,6 +236,19 @@ class AkkiWallpaperService : WallpaperService() {
                         if (ProjectRuntime.isAnimationActive(now - start - delay, duration, looping, repeats)) return true
                     }
                 }
+                val textMode = layer.optString("textAnimationMode", "NONE")
+                if (textMode != "NONE" && layer.optString("type") in setOf("TEXT", "MORPHING_TEXT")) {
+                    val textStart = triggerStartTime(layer, now) ?: continue
+                    val textElapsed = (now - textStart - layer.optLong("animationDelay", 0L)).coerceAtLeast(0L)
+                    val textFrame = com.example.data.TextAnimationRuntime.evaluate(
+                        layer.optString("textContent", ""),
+                        textMode,
+                        textElapsed,
+                        layer.optLong("animationDuration", 2000L),
+                        layer.optLong("textAnimationStaggerMs", 35L)
+                    )
+                    if (!textFrame.isFinished) return true
+                }
                 val delay = layer.optLong("animationDelay", 0L).coerceAtLeast(0L)
                 when (layer.optString("type")) {
                     "GIF" -> {
@@ -502,7 +515,13 @@ class AkkiWallpaperService : WallpaperService() {
                         paragraphSpacingPx = layer.optDouble("paragraphSpacing", 0.0).toFloat(),
                         overflowMode = layer.optString("textOverflowMode", "WRAP"),
                         maxLines = layer.optInt("textMaxLines", 0),
-                        minFontSize = layer.optDouble("textMinFontSize", 8.0).toFloat()
+                        minFontSize = layer.optDouble("textMinFontSize", 8.0).toFloat(),
+                        textAnimationMode = layer.optString("textAnimationMode", "NONE"),
+                        textAnimationStyle = layer.optString("textAnimationStyle", "FADE"),
+                        textAnimationDirection = layer.optString("textAnimationDirection", "UP"),
+                        textAnimationElapsedMs = elapsedForLayer,
+                        textAnimationDurationMs = keyframeDuration,
+                        textAnimationStaggerMs = layer.optLong("textAnimationStaggerMs", 35L)
                     )
                 }
             }
