@@ -6,14 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TextAnimationRuntimeTest {
-    @Test fun characterModeCountsUnicodeCodePoints() {
+    @Test fun characterModeCountsUnicodeCodePointsAndRevealsSequentially() {
         val frame = TextAnimationRuntime.evaluate("A😀B", "CHARACTER", 50L, 300L, 0L)
         assertEquals(3, frame.totalUnits)
-        assertEquals(3, frame.visibleUnits)
+        assertEquals(1, frame.visibleUnits)
+        assertEquals(listOf(0.5f, 0f, 0f), frame.unitProgress)
     }
 
     @Test fun wordModeCountsWordsAndAppliesStagger() {
-        val frame = TextAnimationRuntime.evaluate("Hello beautiful world", "WORD", 150L, 300L, 50L)
+        val frame = TextAnimationRuntime.evaluate("Hello beautiful world", "WORD", 175L, 300L, 50L)
         assertEquals(3, frame.totalUnits)
         assertEquals(2, frame.visibleUnits)
         assertEquals(1, TextAnimationRuntime.unitIndexForCodePoint("Hello beautiful world", "WORD", 7))
@@ -23,13 +24,20 @@ class TextAnimationRuntimeTest {
         val active = TextAnimationRuntime.evaluate("Akki", "TYPEWRITER", 100L, 400L, 0L)
         val done = TextAnimationRuntime.evaluate("Akki", "TYPEWRITER", 400L, 400L, 0L)
         assertTrue(active.showCursor)
+        assertFalse(active.isFinished)
         assertFalse(done.showCursor)
         assertTrue(done.isFinished)
     }
 
     @Test fun staggerOffsetsSuccessiveUnitsAndClampsTime() {
         val frame = TextAnimationRuntime.evaluate("ABCD", "STAGGER", 100L, 400L, 50L)
-        assertEquals(listOf(1f, 0.5f, 0f, 0f), frame.unitProgress)
+        assertEquals(listOf(1f, 0f, 0f, 0f), frame.unitProgress)
         assertEquals(0L, TextAnimationRuntime.unitOffsetMs(-1, 50L))
+    }
+
+    @Test fun negativeElapsedTimeDoesNotRevealText() {
+        val frame = TextAnimationRuntime.evaluate("Hello", "TYPEWRITER", -10L, 500L, 0L)
+        assertEquals(0, frame.visibleUnits)
+        assertTrue(frame.showCursor)
     }
 }

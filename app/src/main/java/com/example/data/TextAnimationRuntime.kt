@@ -1,8 +1,6 @@
 package com.example.data
 
-import kotlin.math.floor
-
-/** Pure, deterministic timing helpers for character-, word- and typewriter-style text entrances. */
+/** Deterministic timing helpers for character-, word-, typewriter- and stagger-style entrances. */
 object TextAnimationRuntime {
     data class Frame(
         val visibleUnits: Int,
@@ -13,9 +11,9 @@ object TextAnimationRuntime {
     )
 
     /**
-     * Units are Unicode code points (not UTF-16 chars) for CHARACTER/TYPEWRITER/STAGGER,
-     * and whitespace-delimited words for WORD. Each unit enters over durationMs / unitCount;
-     * staggerMs offsets successive units. The existing layer animation loop/repeat policy applies.
+     * CHARACTER/TYPEWRITER/STAGGER count Unicode code points; WORD counts whitespace-delimited
+     * words. The full duration is divided into sequential unit slots. staggerMs adds a pause
+     * between slots; each unit animates during its own slot.
      */
     fun evaluate(
         text: String,
@@ -27,7 +25,7 @@ object TextAnimationRuntime {
     ): Frame {
         val normalized = mode.uppercase()
         val units = when (normalized) {
-            "WORD" -> text.trim().split(Regex("\\s+")).filter(String::isNotEmpty).size
+            "WORD" -> Regex("\\S+").findAll(text).count()
             "CHARACTER", "TYPEWRITER", "STAGGER" -> text.codePointCount(0, text.length)
             else -> 0
         }
@@ -38,12 +36,13 @@ object TextAnimationRuntime {
         val perUnitDuration = (safeDuration / units).coerceAtLeast(1L)
         val stagger = staggerMs.coerceIn(0L, 2_000L)
         val elapsed = elapsedMs.coerceAtLeast(0L)
+        val slotDuration = perUnitDuration + stagger
         val progress = (0 until units).map { index ->
-            val local = elapsed - index.toLong() * stagger
+            val local = elapsed - index.toLong() * slotDuration
             (local.toFloat() / perUnitDuration.toFloat()).coerceIn(0f, 1f)
         }
         val visible = progress.count { it > 0f }
-        val finishedAt = (units - 1L) * stagger + perUnitDuration
+        val finishedAt = (units - 1L) * slotDuration + perUnitDuration
         val finished = elapsed >= finishedAt
         return Frame(
             visibleUnits = visible,
@@ -61,9 +60,9 @@ object TextAnimationRuntime {
             "WORD" -> {
                 val safeOffset = offset.coerceAtMost(text.codePointCount(0, text.length))
                 val prefix = text.substring(0, text.offsetByCodePoints(0, safeOffset))
-                Regex("\\S+").findAll(prefix).count().let { count ->
-                    if (prefix.lastOrNull()?.isWhitespace() == true) count else (count - 1).coerceAtLeast(0)
-                }
+                val count = Regex("\\S+").findAll(prefix).count()
+                if (prefix.lastOrNull()?.isWhitespace() == true) count
+                else (count - 1).coerceAtLeast(0)
             }
             "CHARACTER", "TYPEWRITER", "STAGGER" -> offset
             else -> 0
