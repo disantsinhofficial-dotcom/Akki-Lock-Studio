@@ -170,8 +170,9 @@ fun EditorScreen(
     var animationPresetName by remember { mutableStateOf("") }
     var previewingAnimationPreset by remember { mutableStateOf<com.example.data.SavedTextAnimationPreset?>(null) }
     var presetPreviewPlayheadMs by remember { mutableLongStateOf(0L) }
+    var presetPreviewReplayNonce by remember { mutableIntStateOf(0) }
     val presetPreviewText = layers.firstOrNull { it.id == selectedId }?.textContent.orEmpty()
-    LaunchedEffect(previewingAnimationPreset, presetPreviewText) {
+    LaunchedEffect(previewingAnimationPreset, presetPreviewText, presetPreviewReplayNonce) {
         val preset = previewingAnimationPreset ?: return@LaunchedEffect
         presetPreviewPlayheadMs = 0L
         val unitCount = if (preset.mode == "WORD") {
@@ -1387,6 +1388,12 @@ fun EditorScreen(
                             update = { it.setLayer(previewLayer, presetPreviewPlayheadMs) },
                             modifier = Modifier.fillMaxSize()
                         )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { presetPreviewReplayNonce++ }) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Text("Replay")
+                        }
                     }
                     Text("${previewingAnimationPreset!!.mode} • ${previewingAnimationPreset!!.style} • ${previewingAnimationPreset!!.durationMs} ms", color = Color.LightGray, fontSize = 10.sp)
                 }
