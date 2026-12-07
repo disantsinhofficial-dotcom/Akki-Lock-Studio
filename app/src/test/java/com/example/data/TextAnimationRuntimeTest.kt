@@ -52,7 +52,7 @@ class TextAnimationRuntimeTest {
         assertEquals(3, secondL.codePointOffset)
         assertEquals(8, emoji.codePointOffset)
         assertEquals(9, space.codePointOffset)
-        assertEquals(11, world.codePointOffset)
+        assertEquals(10, world.codePointOffset)
     }
 
     @Test fun sourceGlyphOffsetsContinueAfterExplicitLineBreak() {
