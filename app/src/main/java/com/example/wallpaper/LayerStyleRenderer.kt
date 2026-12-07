@@ -263,6 +263,8 @@ internal object LayerStyleRenderer {
         val save = canvas.save()
         canvas.clipRect(bounds)
         var verticalOffset = 0f
+        var globalCharOffset = 0
+        var globalWordOffset = 0
         lines.forEach { line ->
             val measured = measure(line)
             val x = when (originalAlign) {
