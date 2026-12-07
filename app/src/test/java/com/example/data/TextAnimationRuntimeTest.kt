@@ -56,7 +56,7 @@ class TextAnimationRuntimeTest {
     }
 
     @Test fun sourceGlyphOffsetsContinueAfterExplicitLineBreak() {
-        val source = "First\\nSecond"
+        val source = "First\nSecond"
         val second = TextAnimationRuntime.findSourceGlyphOffset(source, "S", 0)
         assertEquals(6, second.codePointOffset)
         assertEquals(7, second.nextCharOffset)
