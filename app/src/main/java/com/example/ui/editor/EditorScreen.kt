@@ -517,7 +517,7 @@ fun EditorScreen(
                                     when (layer.type) {
                                         LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> AndroidView(
                                             factory = { StyledTextPreviewView(it) },
-                                            update = { it.setLayer(layer) },
+                                            update = { it.setLayer(layer, animationPlayheadMs) },
                                             modifier = Modifier.fillMaxSize()
                                         )
                                         LayerType.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1360,7 +1360,12 @@ private class GifPreviewView(context: Context, private var source: String) : Vie
 private class StyledTextPreviewView(context: Context) : View(context) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var currentLayer: LayerModel? = null
-    fun setLayer(layer: LayerModel) { currentLayer = layer; invalidate() }
+    private var previewElapsedMs: Long = 0L
+    fun setLayer(layer: LayerModel, elapsedMs: Long = 0L) {
+        currentLayer = layer
+        previewElapsedMs = elapsedMs.coerceAtLeast(0L)
+        invalidate()
+    }
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
         val layer = currentLayer ?: return
@@ -1408,7 +1413,13 @@ private class StyledTextPreviewView(context: Context) : View(context) {
                 paragraphSpacingPx = layer.paragraphSpacing * resources.displayMetrics.scaledDensity,
                 overflowMode = layer.textOverflowMode,
                 maxLines = layer.textMaxLines,
-                minFontSize = layer.textMinFontSize * resources.displayMetrics.scaledDensity
+                minFontSize = layer.textMinFontSize * resources.displayMetrics.scaledDensity,
+                textAnimationMode = layer.textAnimationMode,
+                textAnimationStyle = layer.textAnimationStyle,
+                textAnimationDirection = layer.textAnimationDirection,
+                textAnimationElapsedMs = previewElapsedMs,
+                textAnimationDurationMs = layer.animationDuration,
+                textAnimationStaggerMs = layer.textAnimationStaggerMs
             )
         }
     }
