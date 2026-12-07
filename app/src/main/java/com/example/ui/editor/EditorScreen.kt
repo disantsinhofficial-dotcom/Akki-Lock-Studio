@@ -1128,6 +1128,50 @@ fun EditorScreen(
                     onValueChange = { onUpdateLayer(selected.copy(textMinFontSize = it)) },
                     valueRange = 1f..240f
                 )
+                if (selected.type == LayerType.TEXT || selected.type == LayerType.MORPHING_TEXT) {
+                    Text("TEXT ENTRANCE ANIMATION", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("NONE", "CHARACTER", "WORD", "TYPEWRITER", "STAGGER").forEach { mode ->
+                            FilterChip(
+                                selected = selected.textAnimationMode == mode,
+                                onClick = { onUpdateLayer(selected.copy(textAnimationMode = mode)) },
+                                label = { Text(mode, fontSize = 9.sp) }
+                            )
+                        }
+                    }
+                    Text("Entrance style", color = Color.LightGray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("FADE", "BOUNCE", "SLIDE").forEach { style ->
+                            FilterChip(
+                                selected = selected.textAnimationStyle == style,
+                                onClick = { onUpdateLayer(selected.copy(textAnimationStyle = style)) },
+                                label = { Text(style, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                    Text("Direction", color = Color.LightGray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("UP", "DOWN", "LEFT", "RIGHT").forEach { direction ->
+                            FilterChip(
+                                selected = selected.textAnimationDirection == direction,
+                                onClick = { onUpdateLayer(selected.copy(textAnimationDirection = direction)) },
+                                label = { Text(direction, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                    Text("Character / word stagger: ${selected.textAnimationStaggerMs} ms", color = Color.LightGray, fontSize = 11.sp)
+                    Slider(
+                        value = selected.textAnimationStaggerMs.coerceIn(0L, 500L).toFloat(),
+                        onValueChange = { onUpdateLayer(selected.copy(textAnimationStaggerMs = it.toLong())) },
+                        valueRange = 0f..500f
+                    )
+                    OutlinedTextField(
+                        value = selected.animationDelay.toString(),
+                        onValueChange = { it.toLongOrNull()?.let { value -> onUpdateLayer(selected.copy(animationDelay = value.coerceIn(0L, 60000L))) } },
+                        label = { Text("Text entrance start delay (ms)") }
+                    )
+                    Text("Preview the entrance in the Animations tab using Play.", color = Color.Gray, fontSize = 10.sp)
+                }
                 Text("QUICK EFFECT PRESETS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     com.example.data.TextEffectPreset.values().forEach { preset ->
