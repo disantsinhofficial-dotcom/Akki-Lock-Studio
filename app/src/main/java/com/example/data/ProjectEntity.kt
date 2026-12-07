@@ -52,6 +52,14 @@ data class LayerModel(
     val textMaxLines: Int = 0,
     /** Lower font-size bound used by SHRINK overflow mode. */
     val textMinFontSize: Float = 8f,
+    /** NONE, CHARACTER, WORD, TYPEWRITER, or STAGGER. */
+    val textAnimationMode: String = "NONE",
+    /** FADE, BOUNCE, or SLIDE entrance treatment for animated text units. */
+    val textAnimationStyle: String = "FADE",
+    /** UP, DOWN, LEFT, or RIGHT; used by SLIDE text entrance. */
+    val textAnimationDirection: String = "UP",
+    /** Delay between successive character/word entrances, in milliseconds. */
+    val textAnimationStaggerMs: Long = 35L,
     val assetPath: String = "",
     val blurRadius: Float = 0f,
     val glowRadius: Float = 0f,
