@@ -11,9 +11,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TextOverflowRendererTest {
     private fun render(mode: String, maxLines: Int = 0, minSize: Float = 8f): Pair<Bitmap, Paint> {
         val bitmap = Bitmap.createBitmap(120, 90, Bitmap.Config.ARGB_8888)
