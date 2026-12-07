@@ -170,10 +170,17 @@ fun EditorScreen(
     var animationPresetName by remember { mutableStateOf("") }
     var previewingAnimationPreset by remember { mutableStateOf<com.example.data.SavedTextAnimationPreset?>(null) }
     var presetPreviewPlayheadMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(previewingAnimationPreset) {
+    val presetPreviewText = layers.firstOrNull { it.id == selectedId }?.textContent.orEmpty()
+    LaunchedEffect(previewingAnimationPreset, presetPreviewText) {
         val preset = previewingAnimationPreset ?: return@LaunchedEffect
         presetPreviewPlayheadMs = 0L
-        val totalMs = (preset.startDelayMs + preset.durationMs + preset.staggerMs * 20L).coerceAtMost(60_000L)
+        val unitCount = if (preset.mode == "WORD") {
+            Regex("\\S+").findAll(presetPreviewText).count()
+        } else {
+            presetPreviewText.codePointCount(0, presetPreviewText.length)
+        }
+        val totalMs = (preset.startDelayMs + preset.durationMs +
+            preset.staggerMs * (unitCount - 1).coerceAtLeast(0)).coerceAtMost(60_000L)
         while (presetPreviewPlayheadMs < totalMs) {
             kotlinx.coroutines.delay(16L)
             presetPreviewPlayheadMs = (presetPreviewPlayheadMs + 16L).coerceAtMost(totalMs)
@@ -1657,7 +1664,8 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             com.example.wallpaper.LayerStyleRenderer.drawAnimatedTextOnPath(
                 canvas, layer.textContent, path, paint, style,
                 layer.textAnimationMode, layer.textAnimationStyle, layer.textAnimationDirection,
-                previewElapsedMs, layer.animationDuration, layer.textAnimationStaggerMs
+                (previewElapsedMs - layer.animationDelay).coerceAtLeast(0L),
+                layer.animationDuration, layer.textAnimationStaggerMs
             )
         } else {
             com.example.wallpaper.LayerStyleRenderer.drawStyledTextBlock(
@@ -1676,7 +1684,7 @@ private class StyledTextPreviewView(context: Context) : View(context) {
                 textAnimationMode = layer.textAnimationMode,
                 textAnimationStyle = layer.textAnimationStyle,
                 textAnimationDirection = layer.textAnimationDirection,
-                textAnimationElapsedMs = previewElapsedMs,
+                textAnimationElapsedMs = (previewElapsedMs - layer.animationDelay).coerceAtLeast(0L),
                 textAnimationDurationMs = layer.animationDuration,
                 textAnimationStaggerMs = layer.textAnimationStaggerMs
             )
