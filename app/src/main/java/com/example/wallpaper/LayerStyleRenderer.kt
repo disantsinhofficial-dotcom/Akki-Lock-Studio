@@ -316,7 +316,7 @@ internal object LayerStyleRenderer {
         val save = canvas.save()
         canvas.clipRect(bounds)
         var verticalOffset = 0f
-        var codePointOffset = 0
+        var sourceCharOffset = 0
         var cursorBaseline = firstBaseline
         var cursorX = bounds.left
         lines.forEach { line ->
@@ -332,7 +332,9 @@ internal object LayerStyleRenderer {
             while (lineCodePointOffset < line.codePointCount(0, line.length)) {
                 val charOffset = line.offsetByCodePoints(0, lineCodePointOffset)
                 val glyph = String(Character.toChars(line.codePointAt(charOffset)))
-                val unitIndex = TextAnimationRuntime.unitIndexForCodePoint(text, animationMode, codePointOffset)
+                val sourceOffset = TextAnimationRuntime.findSourceGlyphOffset(text, glyph, sourceCharOffset)
+                sourceCharOffset = sourceOffset.nextCharOffset
+                val unitIndex = TextAnimationRuntime.unitIndexForCodePoint(text, animationMode, sourceOffset.codePointOffset)
                 val progress = if (animated) animationFrame.unitProgress.getOrElse(unitIndex) { 0f } else 1f
                 val baseline = firstBaseline + verticalOffset
                 if (!animated || progress > 0f) {
@@ -370,7 +372,6 @@ internal object LayerStyleRenderer {
                 }
                 cursor += paint.measureText(glyph) + if (lineCodePointOffset < line.codePointCount(0, line.length) - 1) letterSpacingPx else 0f
                 lineCodePointOffset++
-                codePointOffset++
             }
             verticalOffset += lineHeight + if (line.isBlank()) paragraphGap else 0f
         }
