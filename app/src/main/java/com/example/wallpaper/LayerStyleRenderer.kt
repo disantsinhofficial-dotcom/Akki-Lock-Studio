@@ -195,6 +195,46 @@ internal object LayerStyleRenderer {
         paint.clearShadowLayer(); paint.style = originalStyle; paint.strokeWidth = originalStrokeWidth
         paint.strokeJoin = originalJoin; paint.color = originalColor; paint.shader = originalShader; paint.alpha = alpha
     }
+    /** Per-glyph entrance renderer for curved/morphing text; preserves the path baseline. */
+    fun drawAnimatedTextOnPath(
+        canvas: Canvas, text: String, path: android.graphics.Path, paint: Paint, layer: JSONObject,
+        mode: String, style: String, direction: String, elapsedMs: Long, durationMs: Long, staggerMs: Long
+    ) {
+        val normalizedMode = mode.uppercase()
+        if (normalizedMode !in setOf("CHARACTER", "WORD", "TYPEWRITER", "STAGGER")) {
+            drawStyledTextOnPath(canvas, text, path, 0f, 0f, paint, layer)
+            return
+        }
+        val frame = TextAnimationRuntime.evaluate(text, normalizedMode, elapsedMs, durationMs, staggerMs)
+        var offset = 0f
+        var codePointOffset = 0
+        val total = text.codePointCount(0, text.length)
+        while (codePointOffset < total) {
+            val charOffset = text.offsetByCodePoints(0, codePointOffset)
+            val glyph = String(Character.toChars(text.codePointAt(charOffset)))
+            val unit = TextAnimationRuntime.unitIndexForCodePoint(text, normalizedMode, codePointOffset)
+            val progress = frame.unitProgress.getOrElse(unit) { 0f }
+            if (progress > 0f) {
+                val eased = when (style.uppercase()) {
+                    "BOUNCE" -> (1f - kotlin.math.cos(progress * Math.PI).toFloat()) / 2f
+                    else -> progress
+                }.coerceIn(0f, 1f)
+                val distance = paint.textSize * (1f - eased) * 0.65f
+                val dx = when (direction.uppercase()) { "LEFT" -> -distance; "RIGHT" -> distance; else -> 0f }
+                val dy = when (direction.uppercase()) { "DOWN" -> distance; "UP" -> -distance; else -> 0f }
+                val oldAlpha = paint.alpha
+                val save = canvas.save()
+                canvas.translate(dx, dy)
+                if (style.uppercase() == "FADE") paint.alpha = (oldAlpha * progress).toInt().coerceIn(0, 255)
+                drawStyledTextOnPath(canvas, glyph, path, offset, 0f, paint, layer)
+                paint.alpha = oldAlpha
+                canvas.restoreToCount(save)
+            }
+            offset += paint.measureText(glyph)
+            codePointOffset++
+        }
+    }
+
     /** Shared wrapping, clipping and shrink-to-fit layout used by editor and wallpaper. */
     fun drawStyledTextBlock(
         canvas: Canvas, text: String, bounds: RectF, paint: Paint, layer: JSONObject,
