@@ -40,4 +40,26 @@ class TextAnimationRuntimeTest {
         assertEquals(0, frame.visibleUnits)
         assertTrue(frame.showCursor)
     }
+    @Test fun sourceGlyphOffsetsHandleRepeatedGlyphsEmojiAndWhitespace() {
+        val source = "Hello   😀 world"
+        val firstL = TextAnimationRuntime.findSourceGlyphOffset(source, "l", 0)
+        val secondL = TextAnimationRuntime.findSourceGlyphOffset(source, "l", firstL.nextCharOffset)
+        val emoji = TextAnimationRuntime.findSourceGlyphOffset(source, "😀", secondL.nextCharOffset)
+        val space = TextAnimationRuntime.findSourceGlyphOffset(source, " ", emoji.nextCharOffset)
+        val world = TextAnimationRuntime.findSourceGlyphOffset(source, "w", space.nextCharOffset)
+
+        assertEquals(2, firstL.codePointOffset)
+        assertEquals(3, secondL.codePointOffset)
+        assertEquals(8, emoji.codePointOffset)
+        assertEquals(9, space.codePointOffset)
+        assertEquals(11, world.codePointOffset)
+    }
+
+    @Test fun sourceGlyphOffsetsContinueAfterExplicitLineBreak() {
+        val source = "First\\nSecond"
+        val second = TextAnimationRuntime.findSourceGlyphOffset(source, "S", 0)
+        assertEquals(6, second.codePointOffset)
+        assertEquals(7, second.nextCharOffset)
+    }
+
 }
