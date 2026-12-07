@@ -166,6 +166,19 @@ fun EditorScreen(
         context.getSharedPreferences("akki_text_effect_presets", Context.MODE_PRIVATE)
             .edit().putString("saved_presets", com.example.data.SavedTextEffectPresetCodec.encode(updated)).apply()
     }
+    var showSaveAnimationPresetDialog by remember { mutableStateOf(false) }
+    var animationPresetName by remember { mutableStateOf("") }
+    var savedAnimationPresets by remember {
+        mutableStateOf(com.example.data.SavedTextAnimationPresetCodec.decode(
+            context.getSharedPreferences("akki_text_animation_presets", Context.MODE_PRIVATE)
+                .getString("saved_presets", "[]") ?: "[]"
+        ))
+    }
+    fun persistAnimationPresets(updated: List<com.example.data.SavedTextAnimationPreset>) {
+        savedAnimationPresets = updated
+        context.getSharedPreferences("akki_text_animation_presets", Context.MODE_PRIVATE)
+            .edit().putString("saved_presets", com.example.data.SavedTextAnimationPresetCodec.encode(updated)).apply()
+    }
     val densityScale = androidx.compose.ui.platform.LocalDensity.current.density
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -1170,6 +1183,46 @@ fun EditorScreen(
                         onValueChange = { it.toLongOrNull()?.let { value -> onUpdateLayer(selected.copy(animationDelay = value.coerceIn(0L, 60000L))) } },
                         label = { Text("Text entrance start delay (ms)") }
                     )
+                    Text("ANIMATION PRESET LIBRARY", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { animationPresetName = ""; showSaveAnimationPresetDialog = true }) {
+                            Icon(Icons.Default.Save, contentDescription = null)
+                            Text("Save animation")
+                        }
+                    }
+                    Text("BUILT-IN PRESETS", color = Color.LightGray, fontSize = 10.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        com.example.data.SavedTextAnimationPreset.builtIns.forEach { preset ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(preset.name, color = Color.White, fontSize = 11.sp)
+                                    Text("${preset.mode} • ${preset.style} • ${preset.durationMs} ms", color = Color.Gray, fontSize = 9.sp)
+                                }
+                                TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
+                            }
+                        }
+                    }
+                    Text("MY ANIMATION PRESETS", color = Color.LightGray, fontSize = 10.sp)
+                    if (savedAnimationPresets.isEmpty()) {
+                        Text("No animation presets saved yet.", color = Color.Gray, fontSize = 10.sp)
+                    } else {
+                        savedAnimationPresets.forEachIndexed { index, preset ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(preset.name, color = Color.White, fontSize = 11.sp)
+                                    Text("${preset.mode} • ${preset.style} • ${preset.direction}", color = Color.Gray, fontSize = 9.sp)
+                                }
+                                TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
+                                TextButton(onClick = {
+                                    val copyName = "${preset.name} Copy"
+                                    persistAnimationPresets(savedAnimationPresets + preset.duplicate(copyName))
+                                }) { Text("Duplicate") }
+                                IconButton(onClick = { persistAnimationPresets(savedAnimationPresets.filterIndexed { i, _ -> i != index }) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete animation preset", tint = Color(0xFFFF8A80))
+                                }
+                            }
+                        }
+                    }
                     Text("Preview the entrance in the Animations tab using Play.", color = Color.Gray, fontSize = 10.sp)
                 }
                 Text("QUICK EFFECT PRESETS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -1248,6 +1301,35 @@ fun EditorScreen(
                 }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
+    }
+
+    if (showSaveAnimationPresetDialog && selected != null) {
+        AlertDialog(
+            onDismissRequest = { showSaveAnimationPresetDialog = false },
+            title = { Text("Save Text Animation Preset") },
+            text = {
+                OutlinedTextField(
+                    value = animationPresetName,
+                    onValueChange = { animationPresetName = it },
+                    label = { Text("Preset name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = animationPresetName.trim()
+                    if (name.isNotEmpty()) {
+                        val preset = com.example.data.SavedTextAnimationPreset.capture(name, selected)
+                        val updated = savedAnimationPresets.filterNot { it.name.equals(name, ignoreCase = true) } + preset
+                        persistAnimationPresets(updated)
+                        showSaveAnimationPresetDialog = false
+                    }
+                }, enabled = animationPresetName.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveAnimationPresetDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showSaveTextPresetDialog && selected != null) {
