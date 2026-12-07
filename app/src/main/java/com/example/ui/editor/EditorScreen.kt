@@ -203,6 +203,26 @@ fun EditorScreen(
         }
     }
 
+    val exportAnimationPresets = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                output.write(com.example.data.SavedTextAnimationPresetCodec.encode(savedAnimationPresets).toByteArray(Charsets.UTF_8))
+            } ?: error("Unable to write preset file")
+            android.widget.Toast.makeText(context, "Animation presets exported", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Export failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    val importAnimationPresets = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("Unable to read preset file")
+            val imported = com.example.data.SavedTextAnimationPresetCodec.decode(json)
+            require(imported.isNotEmpty()) { "No valid animation presets found in this file" }
+            val merged = (savedAnimationPresets + imported).distinctBy { it.name.lowercase() }
+            persistAnimationPresets(merged)
+            android.widget.Toast.makeText(context, "Imported ${merged.size - savedAnimationPresets.size + imported.size} preset(s)", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Import failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val targetLayer = layers.firstOrNull { it.id == selectedId }
         if (uri != null && targetLayer != null) runCatching {
@@ -1200,6 +1220,16 @@ fun EditorScreen(
                                 }
                                 TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
                             }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { exportAnimationPresets.launch("akki-text-animation-presets.json") }) {
+                            Icon(Icons.Default.FileUpload, contentDescription = null)
+                            Text("Export")
+                        }
+                        TextButton(onClick = { importAnimationPresets.launch(arrayOf("application/json", "text/*")) }) {
+                            Icon(Icons.Default.FileDownload, contentDescription = null)
+                            Text("Import")
                         }
                     }
                     Text("MY ANIMATION PRESETS", color = Color.LightGray, fontSize = 10.sp)
