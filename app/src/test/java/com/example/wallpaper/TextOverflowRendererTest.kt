@@ -8,7 +8,12 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class TextOverflowRendererTest {
     private fun render(mode: String, maxLines: Int = 0, minSize: Float = 8f): Pair<Bitmap, Paint> {
         val bitmap = Bitmap.createBitmap(120, 90, Bitmap.Config.ARGB_8888)
@@ -64,7 +69,7 @@ class TextOverflowRendererTest {
         val bitmap = Bitmap.createBitmap(120, 90, Bitmap.Config.ARGB_8888)
         try {
             LayerStyleRenderer.drawStyledTextBlock(
-                Canvas(bitmap), "FIRST LINE\\nSECOND LINE\\nTHIRD LINE",
+                Canvas(bitmap), "FIRST LINE\nSECOND LINE\nTHIRD LINE",
                 RectF(10f, 10f, 65f, 80f),
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 24f },
                 JSONObject(), overflowMode = "CLIP", maxLines = 1
