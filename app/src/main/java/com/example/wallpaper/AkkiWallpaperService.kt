@@ -410,12 +410,27 @@ class AkkiWallpaperService : WallpaperService() {
                     if (flipped) canvas.scale(1f, -1f, animatedBounds.centerX(), animatedBounds.centerY())
                     val curve = layer.optDouble("morphingCurveDegrees", 0.0).toFloat().coerceIn(-180f, 180f)
                     if (kotlin.math.abs(curve) < 1f) {
-                        LayerStyleRenderer.drawStyledText(canvas, text, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint, layer)
+                        LayerStyleRenderer.drawStyledTextBlock(
+                            canvas, text, animatedBounds, paint, layer,
+                            textAnimationMode = layer.optString("textAnimationMode", "NONE"),
+                            textAnimationStyle = layer.optString("textAnimationStyle", "FADE"),
+                            textAnimationDirection = layer.optString("textAnimationDirection", "UP"),
+                            textAnimationElapsedMs = elapsedForLayer,
+                            textAnimationDurationMs = keyframeDuration,
+                            textAnimationStaggerMs = layer.optLong("textAnimationStaggerMs", 35L)
+                        )
                     } else {
                         val path = android.graphics.Path()
                         val oval = RectF(animatedBounds.left, animatedBounds.top, animatedBounds.right, animatedBounds.bottom * 2f)
                         path.addArc(oval, 180f + curve / 2f, -curve)
-                        LayerStyleRenderer.drawStyledTextOnPath(canvas, text, path, 0f, 0f, paint, layer)
+                        LayerStyleRenderer.drawAnimatedTextOnPath(
+                            canvas, text, path, paint, layer,
+                            layer.optString("textAnimationMode", "NONE"),
+                            layer.optString("textAnimationStyle", "FADE"),
+                            layer.optString("textAnimationDirection", "UP"),
+                            elapsedForLayer, keyframeDuration,
+                            layer.optLong("textAnimationStaggerMs", 35L)
+                        )
                     }
                     paint.textAlign = Paint.Align.LEFT
                 }
