@@ -22,7 +22,7 @@ class ProjectBundleCodecTest {
                 layers = listOf(
                     LayerModel(id = "image", name = "Image", type = LayerType.IMAGE, assetPath = image.absolutePath),
                     LayerModel(id = "gif", name = "GIF", type = LayerType.GIF, assetPath = gif.absolutePath),
-                    LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK, letterSpacing = 2.5f, lineSpacing = 1.4f, paragraphSpacing = 16f, textDecoration = "UNDERLINE_STRIKETHROUGH")
+                    LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK, letterSpacing = 2.5f, lineSpacing = 1.4f, paragraphSpacing = 16f, textDecoration = "UNDERLINE_STRIKETHROUGH", textOverflowMode = "SHRINK", textMaxLines = 3, textMinFontSize = 11.5f)
                 ),
                 globals = listOf(ProjectGlobal("accent", "#FFFFFFFF"))
             )
@@ -37,6 +37,9 @@ class ProjectBundleCodecTest {
             assertEquals(document.layers[2].lineSpacing, restored.layers[2].lineSpacing)
             assertEquals(document.layers[2].paragraphSpacing, restored.layers[2].paragraphSpacing)
             assertEquals(document.layers[2].textDecoration, restored.layers[2].textDecoration)
+            assertEquals(document.layers[2].textOverflowMode, restored.layers[2].textOverflowMode)
+            assertEquals(document.layers[2].textMaxLines, restored.layers[2].textMaxLines)
+            assertEquals(document.layers[2].textMinFontSize, restored.layers[2].textMinFontSize, 0.001f)
             assertEquals(image.readBytes().toList(), File(restored.layers[0].assetPath).readBytes().toList())
             assertEquals(gif.readBytes().toList(), File(restored.layers[1].assetPath).readBytes().toList())
             assertTrue(restored.layers[0].assetPath.startsWith(destination.canonicalPath))
