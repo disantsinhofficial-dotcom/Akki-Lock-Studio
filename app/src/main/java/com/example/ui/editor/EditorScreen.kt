@@ -168,6 +168,17 @@ fun EditorScreen(
     }
     var showSaveAnimationPresetDialog by remember { mutableStateOf(false) }
     var animationPresetName by remember { mutableStateOf("") }
+    var previewingAnimationPreset by remember { mutableStateOf<com.example.data.SavedTextAnimationPreset?>(null) }
+    var presetPreviewPlayheadMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(previewingAnimationPreset) {
+        val preset = previewingAnimationPreset ?: return@LaunchedEffect
+        presetPreviewPlayheadMs = 0L
+        val totalMs = (preset.startDelayMs + preset.durationMs + preset.staggerMs * 20L).coerceAtMost(60_000L)
+        while (presetPreviewPlayheadMs < totalMs) {
+            kotlinx.coroutines.delay(16L)
+            presetPreviewPlayheadMs = (presetPreviewPlayheadMs + 16L).coerceAtMost(totalMs)
+        }
+    }
     var showRenameAnimationPresetDialog by remember { mutableStateOf(false) }
     var renameAnimationPresetIndex by remember { mutableIntStateOf(-1) }
     var renameAnimationPresetName by remember { mutableStateOf("") }
@@ -1223,7 +1234,8 @@ fun EditorScreen(
                                     Text(preset.name, color = Color.White, fontSize = 11.sp)
                                     Text("${preset.mode} • ${preset.style} • ${preset.durationMs} ms", color = Color.Gray, fontSize = 9.sp)
                                 }
-                                TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
+                                TextButton(onClick = { previewingAnimationPreset = preset }) { Text("Preview") }
+                                TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)); previewingAnimationPreset = null }) { Text("Apply") }
                             }
                         }
                     }
@@ -1247,7 +1259,8 @@ fun EditorScreen(
                                     Text(preset.name, color = Color.White, fontSize = 11.sp)
                                     Text("${preset.mode} • ${preset.style} • ${preset.direction}", color = Color.Gray, fontSize = 9.sp)
                                 }
-                                TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
+                                TextButton(onClick = { previewingAnimationPreset = preset }) { Text("Preview") }
+                                TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)); previewingAnimationPreset = null }) { Text("Apply") }
                                 TextButton(onClick = {
                                     renameAnimationPresetIndex = index
                                     renameAnimationPresetName = preset.name
@@ -1346,6 +1359,41 @@ fun EditorScreen(
                 }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
+    }
+
+    if (previewingAnimationPreset != null && selected != null) {
+        val previewLayer = previewingAnimationPreset!!.applyTo(selected)
+        AlertDialog(
+            onDismissRequest = { previewingAnimationPreset = null },
+            title = { Text("Preview: ${previewingAnimationPreset!!.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Live preview using the selected text layer. Your layer is unchanged until you tap Apply.", color = Color.Gray, fontSize = 11.sp)
+                    Box(
+                        Modifier.fillMaxWidth().height(150.dp)
+                            .background(Color(0xFF20242B), RoundedCornerShape(12.dp))
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AndroidView(
+                            factory = { StyledTextPreviewView(it) },
+                            update = { it.setLayer(previewLayer, presetPreviewPlayheadMs) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Text("${previewingAnimationPreset!!.mode} • ${previewingAnimationPreset!!.style} • ${previewingAnimationPreset!!.durationMs} ms", color = Color.LightGray, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateLayer(previewLayer)
+                    previewingAnimationPreset = null
+                }) { Text("Apply to layer") }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewingAnimationPreset = null }) { Text("Close") }
+            }
+        )
     }
 
     if (showRenameAnimationPresetDialog) {
