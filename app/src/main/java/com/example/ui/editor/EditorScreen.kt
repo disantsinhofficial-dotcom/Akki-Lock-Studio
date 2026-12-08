@@ -228,6 +228,24 @@ fun EditorScreen(
             android.widget.Toast.makeText(context, it.message ?: "Image import failed", android.widget.Toast.LENGTH_LONG).show()
         }
     }
+    val assetBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val count = context.contentResolver.openOutputStream(uri)?.use { output ->
+                com.example.data.AssetLibraryBackup.writeBackup(File(context.filesDir, "project_assets"), output)
+            } ?: error("Could not create backup file")
+            android.widget.Toast.makeText(context, "$count asset(s) backed up", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Backup failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    val assetRestorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val result = context.contentResolver.openInputStream(uri)?.use { input ->
+                com.example.data.AssetLibraryBackup.restoreBackup(input, File(context.filesDir, "project_assets"))
+            } ?: error("Could not read backup file")
+            assetRefresh++
+            selectedAssetPaths = emptySet()
+            android.widget.Toast.makeText(context, "Restored ${result.restored}; skipped ${result.skipped}", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Restore failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
     val libraryImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
             importValidatedImageAsset(context, uri, "asset")
@@ -674,6 +692,12 @@ fun EditorScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${assetItems.size} asset(s) · Used assets are protected", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { assetBackupPicker.launch("Akki-Assets-Backup.zip") }) {
+                                    Text("Backup", color = Color(0xFF80CBC4), fontSize = 9.sp)
+                                }
+                                TextButton(onClick = { assetRestorePicker.launch(arrayOf("application/zip", "application/octet-stream")) }) {
+                                    Text("Restore", color = Color(0xFF80CBC4), fontSize = 9.sp)
+                                }
                                 TextButton(onClick = {
                                     duplicateAssetGroups = com.example.data.AssetLibraryRepository.findDuplicates(File(context.filesDir, "project_assets"))
                                     showDuplicateAssets = true
