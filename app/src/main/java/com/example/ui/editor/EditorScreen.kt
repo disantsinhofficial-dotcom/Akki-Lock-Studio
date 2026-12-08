@@ -72,7 +72,8 @@ private enum class EditorTab(val label: String, val icon: androidx.compose.ui.gr
     BACKGROUND("Background", Icons.Default.Wallpaper),
     TOUCH("Touch", Icons.Default.TouchApp),
     GLOBALS("Globals", Icons.Default.Tune),
-    ANIMATIONS("Animations", Icons.Default.Animation)
+    ANIMATIONS("Animations", Icons.Default.Animation),
+    ASSETS("Assets", Icons.Default.Collections)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,6 +135,11 @@ fun EditorScreen(
     }
 
     var activeTab by remember { mutableStateOf(EditorTab.ITEMS) }
+    var assetSearch by remember { mutableStateOf("") }
+    var assetFilter by remember { mutableStateOf(com.example.data.AssetLibraryFilter.ALL) }
+    var assetRefresh by remember { mutableIntStateOf(0) }
+    var renameAsset by remember { mutableStateOf<File?>(null) }
+    var renameAssetName by remember { mutableStateOf("") }
     var showAddDialog by remember { mutableStateOf(false) }
     var showFontLibrary by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
@@ -213,6 +219,13 @@ fun EditorScreen(
         }.onFailure {
             android.widget.Toast.makeText(context, it.message ?: "Image import failed", android.widget.Toast.LENGTH_LONG).show()
         }
+    }
+    val libraryImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            importValidatedImageAsset(context, uri, "asset")
+            assetRefresh++
+            android.widget.Toast.makeText(context, "Added to Asset Library", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Asset import failed", android.widget.Toast.LENGTH_LONG).show() }
     }
     val assetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -606,6 +619,69 @@ fun EditorScreen(
             Surface(color = Color(0xFF111522), tonalElevation = 4.dp) {
                 Column(Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 225.dp).padding(horizontal = 12.dp, vertical = 7.dp)) {
                     when (activeTab) {
+                        EditorTab.ASSETS -> {
+                            val assetItems = remember(assetRefresh, layers, backgroundAssetPath, assetSearch, assetFilter) {
+                                com.example.data.AssetLibraryRepository.list(
+                                    File(context.filesDir, "project_assets"), layers, backgroundAssetPath,
+                                    assetSearch, assetFilter
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(value = assetSearch, onValueChange = { assetSearch = it },
+                                    modifier = Modifier.weight(1f), singleLine = true,
+                                    placeholder = { Text("Search assets") }, leadingIcon = { Icon(Icons.Default.Search, null) })
+                                IconButton(onClick = { libraryImportPicker.launch(arrayOf("image/*")) }) {
+                                    Icon(Icons.Default.AddPhotoAlternate, "Import asset", tint = Color.White)
+                                }
+                                IconButton(onClick = { assetRefresh++ }) {
+                                    Icon(Icons.Default.Refresh, "Refresh assets", tint = Color.White)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf(
+                                    com.example.data.AssetLibraryFilter.ALL to "All",
+                                    com.example.data.AssetLibraryFilter.IMAGES to "Images",
+                                    com.example.data.AssetLibraryFilter.GIFS to "GIFs",
+                                    com.example.data.AssetLibraryFilter.INVALID to "Invalid"
+                                ).forEach { (filter, label) ->
+                                    FilterChip(selected = assetFilter == filter, onClick = { assetFilter = filter },
+                                        label = { Text(label, fontSize = 9.sp) })
+                                }
+                            }
+                            Text("${assetItems.size} asset(s) · Used assets are protected from deletion", color = Color.LightGray, fontSize = 10.sp)
+                            LazyColumn(Modifier.heightIn(max = 125.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(assetItems, key = { it.file.absolutePath }) { asset ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF252B38)).padding(horizontal = 6.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        if (asset.format != null) {
+                                            AsyncImage(model = asset.file, contentDescription = asset.displayName,
+                                                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(5.dp)))
+                                        } else Icon(Icons.Default.BrokenImage, null, tint = Color(0xFFFF8A80), modifier = Modifier.size(38.dp))
+                                        Column(Modifier.weight(1f).padding(start = 7.dp)) {
+                                            Text(asset.displayName, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                                            Text(when {
+                                                asset.isMissing -> "Missing · referenced by ${asset.usageCount}"
+                                                asset.format == null -> "Invalid file · ${asset.sizeBytes} bytes"
+                                                else -> "${asset.extension.uppercase()} · ${asset.sizeBytes / 1024} KB · Used ${asset.usageCount}×"
+                                            }, color = Color.LightGray, fontSize = 9.sp, maxLines = 1)
+                                        }
+                                        IconButton(enabled = !asset.isMissing && asset.format != null, onClick = {
+                                            renameAsset = asset.file; renameAssetName = asset.displayName
+                                        }) { Icon(Icons.Default.Edit, "Rename asset", tint = Color.White) }
+                                        IconButton(enabled = !asset.isMissing && asset.usageCount == 0, onClick = {
+                                            runCatching {
+                                                check(com.example.data.AssetLibraryRepository.deleteUnused(asset.file, layers, backgroundAssetPath)) {
+                                                    "Unable to delete asset"
+                                                }
+                                                assetRefresh++
+                                            }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Delete failed", android.widget.Toast.LENGTH_LONG).show() }
+                                        }) { Icon(Icons.Default.Delete, "Delete unused asset", tint = if (asset.usageCount == 0) Color(0xFFFF8A80) else Color.Gray) }
+                                    }
+                                }
+                            }
+                            if (assetItems.isEmpty()) Text("No assets found. Import an image or GIF to start your library.", color = Color.Gray, fontSize = 10.sp)
+                        }
                         EditorTab.ITEMS -> {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1520,6 +1596,32 @@ fun EditorScreen(
             },
             onReplaceLayers = onReplaceLayers,
             onDismiss = { showFontLibrary = false }
+        )
+    }
+
+    if (renameAsset != null) {
+        AlertDialog(
+            onDismissRequest = { renameAsset = null },
+            title = { Text("Rename asset") },
+            text = { OutlinedTextField(value = renameAssetName, onValueChange = { renameAssetName = it },
+                label = { Text("Asset name") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val source = renameAsset
+                    if (source != null) runCatching {
+                        val result = com.example.data.AssetLibraryRepository.rename(source, renameAssetName, layers, backgroundAssetPath)
+                        onReplaceLayers(result.layers)
+                        if (result.backgroundAssetPath != backgroundAssetPath) {
+                            backgroundAssetPath = result.backgroundAssetPath
+                            onUpdateCanvas(canvas.copy(backgroundAssetPath = backgroundAssetPath))
+                            wallpaperPrefs.edit().putString("background_asset", backgroundAssetPath).apply()
+                        }
+                        assetRefresh++
+                        renameAsset = null
+                    }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Rename failed", android.widget.Toast.LENGTH_LONG).show() }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renameAsset = null }) { Text("Cancel") } }
         )
     }
 
