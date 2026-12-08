@@ -205,23 +205,25 @@ fun EditorScreen(
     val wallpaperPrefs = remember { context.getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE) }
     val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
-            val dir = File(context.filesDir, "project_assets").apply { mkdirs() }
-            val target = File(dir, "background_" + System.currentTimeMillis() + ".img")
-            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+            val target = importValidatedImageAsset(context, uri, "background")
             backgroundAssetPath = target.absolutePath
             onUpdateCanvas(canvas.copy(backgroundAssetPath = backgroundAssetPath))
             wallpaperPrefs.edit().putString("background_asset", backgroundAssetPath).apply()
+            android.widget.Toast.makeText(context, "Background image imported", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            android.widget.Toast.makeText(context, it.message ?: "Image import failed", android.widget.Toast.LENGTH_LONG).show()
         }
     }
     val assetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
-            val mime = context.contentResolver.getType(uri) ?: "image/*"
-            val extension = if (mime == "image/gif") "gif" else if (mime == "image/png") "png" else "img"
-            val dir = File(context.filesDir, "project_assets").apply { mkdirs() }
-            val target = File(dir, "asset_" + System.currentTimeMillis() + "." + extension)
-            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
-            val isGif = mime == "image/gif"
+            val target = importValidatedImageAsset(context, uri, "asset")
+            val format = com.example.data.ImageAssetValidator.detectFormat(target)
+                ?: error("Unsupported or invalid image file")
+            val isGif = format.animated
             onAddLayer(LayerModel(id = System.nanoTime().toString(), name = if (isGif) "Animated Image" else "Image", type = if (isGif) LayerType.GIF else LayerType.IMAGE, x = 60f, y = 100f, width = 200f, height = 180f, assetPath = target.absolutePath))
+            android.widget.Toast.makeText(context, if (isGif) "Animated GIF imported" else "Image imported", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            android.widget.Toast.makeText(context, it.message ?: "Image import failed", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1696,5 +1698,44 @@ private class StyledTextPreviewView(context: Context) : View(context) {
                 textAnimationStaggerMs = layer.textAnimationStaggerMs
             )
         }
+    }
+}
+
+/**
+ * Copies a user-selected image into private app storage and verifies its real
+ * file signature. Provider MIME types and file names are intentionally ignored.
+ */
+private fun importValidatedImageAsset(context: Context, uri: Uri, prefix: String): File {
+    val directory = File(context.filesDir, "project_assets").apply {
+        if (!exists() && !mkdirs()) error("Unable to create project asset folder")
+    }
+    val stamp = System.currentTimeMillis()
+    val temporary = File(directory, "${prefix}_${stamp}.part")
+    try {
+        val input = context.contentResolver.openInputStream(uri)
+            ?: error("Unable to open the selected image")
+        input.use { source ->
+            temporary.outputStream().buffered().use { output ->
+                val buffer = ByteArray(8 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = source.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= com.example.data.ImageAssetValidator.MAX_IMAGE_BYTES) {
+                        "Image is larger than 32 MB"
+                    }
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
+        val format = com.example.data.ImageAssetValidator.detectFormat(temporary)
+            ?: error("Unsupported image. Choose a valid PNG, JPEG, WEBP or GIF file.")
+        val destination = File(directory, "${prefix}_${stamp}.${format.extension}")
+        check(temporary.renameTo(destination)) { "Unable to save the imported image" }
+        return destination
+    } catch (error: Throwable) {
+        temporary.delete()
+        throw error
     }
 }
