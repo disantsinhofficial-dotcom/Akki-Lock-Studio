@@ -32,7 +32,7 @@ class AssetLibraryRepositoryTest {
             val used = pngFile(directory, "used.png")
             val unused = pngFile(directory, "unused.png")
             val layers = listOf(LayerModel(id = "1", name = "Image", type = LayerType.IMAGE, assetPath = used.absolutePath))
-            assertFalse(AssetLibraryRepository.deleteUnused(used, layers, ""))
+            assertThrows(IllegalArgumentException::class.java) { AssetLibraryRepository.deleteUnused(used, layers, "") }
             assertTrue(AssetLibraryRepository.deleteUnused(unused, layers, ""))
             assertFalse(unused.exists())
         } finally { directory.deleteRecursively() }
