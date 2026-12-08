@@ -142,6 +142,8 @@ fun EditorScreen(
     var showAssetSortMenu by remember { mutableStateOf(false) }
     var selectedAssetPath by remember { mutableStateOf<String?>(null) }
     var selectedAssetPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var duplicateAssetGroups by remember { mutableStateOf<List<List<File>>>(emptyList()) }
+    var showDuplicateAssets by remember { mutableStateOf(false) }
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
@@ -672,6 +674,10 @@ fun EditorScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${assetItems.size} asset(s) · Used assets are protected", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    duplicateAssetGroups = com.example.data.AssetLibraryRepository.findDuplicates(File(context.filesDir, "project_assets"))
+                                    showDuplicateAssets = true
+                                }) { Text("Find duplicates", color = Color(0xFF80CBC4), fontSize = 9.sp) }
                                 TextButton(onClick = {
                                     selectedAssetPaths = if (selectedAssetPaths.isNotEmpty()) emptySet()
                                     else assetItems.filter { !it.isMissing && it.format != null && it.usageCount == 0 }.map { it.file.absolutePath }.toSet()
@@ -1308,6 +1314,21 @@ fun EditorScreen(
         }
     }
 
+    if (showDuplicateAssets) {
+        AlertDialog(onDismissRequest = { showDuplicateAssets = false },
+            title = { Text("Duplicate assets") },
+            text = {
+                if (duplicateAssetGroups.isEmpty()) Text("No identical image files found.")
+                else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${duplicateAssetGroups.size} duplicate group(s) found. Files are not deleted automatically.")
+                    duplicateAssetGroups.forEachIndexed { index, group ->
+                        Text("${index + 1}. " + group.joinToString(" · ") { it.name }, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDuplicateAssets = false }) { Text("Done") } }
+        )
+    }
     if (showProperties && selected != null) {
         AlertDialog(onDismissRequest = { showProperties = false }, title = { Text("Object Properties") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
