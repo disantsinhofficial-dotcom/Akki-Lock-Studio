@@ -2,6 +2,7 @@ package com.example.data
 
 import java.io.File
 import java.util.Locale
+import java.security.MessageDigest
 
 /** A read-only inventory item for an imported raster asset in app-private storage. */
 data class LibraryAsset(
@@ -25,6 +26,20 @@ enum class AssetLibrarySort { NAME, RECENT, LARGEST, MOST_USED }
  * References are compared using canonical paths so aliases cannot bypass delete protection.
  */
 object AssetLibraryRepository {
+    /** Finds byte-identical valid image assets; no files are modified. */
+    fun findDuplicates(directory: File): List<List<File>> {
+        val digest = MessageDigest.getInstance("SHA-256")
+        return directory.listFiles()?.asSequence()
+            ?.filter { it.isFile && ImageAssetValidator.detectFormat(it) != null }
+            ?.groupBy { file ->
+                digest.digest(file.readBytes()).joinToString("") { byte -> "%02x".format(byte) }
+            }
+            ?.values
+            ?.filter { it.size > 1 }
+            ?.map { group -> group.sortedBy { it.name.lowercase(Locale.ROOT) } }
+            ?.sortedBy { it.first().name.lowercase(Locale.ROOT) }
+            .orEmpty()
+    }
     fun list(
         directory: File,
         layers: List<LayerModel>,
