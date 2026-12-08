@@ -1,0 +1,70 @@
+package com.example.data
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class AssetLibraryRepositoryTest {
+    private fun pngFile(directory: File, name: String): File {
+        return File(directory, name).apply {
+            writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0))
+        }
+    }
+
+    @Test fun inventoryCountsLayerAndBackgroundReferences() {
+        val directory = Files.createTempDirectory("asset-library").toFile()
+        try {
+            val image = pngFile(directory, "wall.png")
+            val layers = listOf(
+                LayerModel(id = "1", name = "Image", type = LayerType.IMAGE, assetPath = image.absolutePath),
+                LayerModel(id = "2", name = "Image copy", type = LayerType.IMAGE, assetPath = image.absolutePath)
+            )
+            val item = AssetLibraryRepository.list(directory, layers, image.absolutePath).single()
+            assertEquals(3, item.usageCount)
+            assertFalse(AssetLibraryRepository.canDelete(image, layers, image.absolutePath))
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun deleteIsBlockedForUsedAssetAndAllowedForUnusedAsset() {
+        val directory = Files.createTempDirectory("asset-library").toFile()
+        try {
+            val used = pngFile(directory, "used.png")
+            val unused = pngFile(directory, "unused.png")
+            val layers = listOf(LayerModel(id = "1", name = "Image", type = LayerType.IMAGE, assetPath = used.absolutePath))
+            assertFalse(AssetLibraryRepository.deleteUnused(used, layers, ""))
+            assertTrue(AssetLibraryRepository.deleteUnused(unused, layers, ""))
+            assertFalse(unused.exists())
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun renameUpdatesEveryLayerAndBackgroundReference() {
+        val directory = Files.createTempDirectory("asset-library").toFile()
+        try {
+            val original = pngFile(directory, "old.png")
+            val layers = listOf(
+                LayerModel(id = "1", name = "One", type = LayerType.IMAGE, assetPath = original.absolutePath),
+                LayerModel(id = "2", name = "Two", type = LayerType.IMAGE, assetPath = original.absolutePath)
+            )
+            val result = AssetLibraryRepository.rename(original, "renamed image", layers, original.absolutePath)
+            assertTrue(result.file.exists())
+            assertEquals(2, result.layers.count { it.assetPath == result.file.canonicalPath })
+            assertEquals(result.file.canonicalPath, result.backgroundAssetPath)
+            assertFalse(original.exists())
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun filtersGifAndInvalidFilesAndFindsMissingReferences() {
+        val directory = Files.createTempDirectory("asset-library").toFile()
+        try {
+            pngFile(directory, "photo.png")
+            File(directory, "motion.gif").writeBytes("GIF89a123456".toByteArray())
+            File(directory, "broken.png").writeText("not an image")
+            val missing = File(directory, "gone.gif")
+            val layers = listOf(LayerModel(id = "1", name = "Missing", type = LayerType.GIF, assetPath = missing.absolutePath))
+            assertEquals("motion", AssetLibraryRepository.list(directory, emptyList(), "", filter = AssetLibraryFilter.GIFS).single().displayName)
+            assertEquals("broken", AssetLibraryRepository.list(directory, emptyList(), "", filter = AssetLibraryFilter.INVALID).single().displayName)
+            assertTrue(AssetLibraryRepository.list(directory, layers, "").any { it.isMissing && it.usageCount == 1 })
+        } finally { directory.deleteRecursively() }
+    }
+}
