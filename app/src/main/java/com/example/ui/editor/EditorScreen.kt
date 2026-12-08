@@ -137,6 +137,8 @@ fun EditorScreen(
     var activeTab by remember { mutableStateOf(EditorTab.ITEMS) }
     var assetSearch by remember { mutableStateOf("") }
     var assetFilter by remember { mutableStateOf(com.example.data.AssetLibraryFilter.ALL) }
+    var assetSort by remember { mutableStateOf(com.example.data.AssetLibrarySort.NAME) }
+    var showAssetSortMenu by remember { mutableStateOf(false) }
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
@@ -637,10 +639,10 @@ fun EditorScreen(
                 Column(Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 225.dp).padding(horizontal = 12.dp, vertical = 7.dp)) {
                     when (activeTab) {
                         EditorTab.ASSETS -> {
-                            val assetItems = remember(assetRefresh, layers, backgroundAssetPath, assetSearch, assetFilter) {
+                            val assetItems = remember(assetRefresh, layers, backgroundAssetPath, assetSearch, assetFilter, assetSort) {
                                 com.example.data.AssetLibraryRepository.list(
                                     File(context.filesDir, "project_assets"), layers, backgroundAssetPath,
-                                    assetSearch, assetFilter
+                                    assetSearch, assetFilter, assetSort
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -665,7 +667,28 @@ fun EditorScreen(
                                         label = { Text(label, fontSize = 9.sp) })
                                 }
                             }
-                            Text("${assetItems.size} asset(s) · Used assets are protected from deletion", color = Color.LightGray, fontSize = 10.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${assetItems.size} asset(s) · Used assets are protected", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                Box {
+                                    TextButton(onClick = { showAssetSortMenu = true }) {
+                                        Icon(Icons.Default.Sort, null, tint = Color.White)
+                                        Text("Sort", color = Color.White, fontSize = 10.sp)
+                                    }
+                                    DropdownMenu(expanded = showAssetSortMenu, onDismissRequest = { showAssetSortMenu = false }) {
+                                        listOf(
+                                            com.example.data.AssetLibrarySort.NAME to "Name",
+                                            com.example.data.AssetLibrarySort.RECENT to "Recently modified",
+                                            com.example.data.AssetLibrarySort.LARGEST to "Largest first",
+                                            com.example.data.AssetLibrarySort.MOST_USED to "Most used"
+                                        ).forEach { (sort, label) ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                assetSort = sort
+                                                showAssetSortMenu = false
+                                            })
+                                        }
+                                    }
+                                }
+                            }
                             LazyColumn(Modifier.heightIn(max = 125.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(assetItems, key = { it.file.absolutePath }) { asset ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
