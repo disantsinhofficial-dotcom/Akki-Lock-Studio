@@ -113,6 +113,61 @@ object AssetLibraryRepository {
         return RenameResult(destination, updatedLayers, updatedBackground)
     }
 
+    /** Replace an asset's bytes while preserving its identity for every referencing layer/background. */
+    fun replace(
+        currentFile: File,
+        replacementFile: File,
+        layers: List<LayerModel>,
+        backgroundAssetPath: String
+    ): RenameResult {
+        require(currentFile.isFile) { "Asset to replace no longer exists" }
+        require(replacementFile.isFile) { "Replacement image does not exist" }
+        val format = ImageAssetValidator.detectFormat(replacementFile)
+            ?: error("Replacement must be a valid PNG, JPEG, WEBP, or GIF")
+        val oldPath = currentFile.canonicalPath
+        val directory = currentFile.parentFile ?: error("Asset folder is unavailable")
+        require(replacementFile.canonicalFile.parentFile == directory.canonicalFile) {
+            "Replacement must be imported into the app asset folder"
+        }
+        val destination = File(directory, "${currentFile.nameWithoutExtension}.${format.extension}")
+        val staging = File(directory, ".replace_${System.nanoTime()}.part")
+        val backup = File(directory, ".backup_${System.nanoTime()}.part")
+        require(destination == currentFile.canonicalFile || !destination.exists()) {
+            "An asset with the replacement format already exists"
+        }
+        try {
+            replacementFile.copyTo(staging, overwrite = false)
+            require(ImageAssetValidator.detectFormat(staging) == format) { "Replacement validation failed" }
+            if (destination.canonicalFile == currentFile.canonicalFile) {
+                check(currentFile.renameTo(backup)) { "Unable to stage the original asset" }
+                if (!staging.renameTo(destination)) {
+                    backup.renameTo(currentFile)
+                    error("Unable to install replacement asset")
+                }
+            } else {
+                check(staging.renameTo(destination)) { "Unable to install replacement asset" }
+                check(currentFile.delete()) {
+                    destination.delete()
+                    error("Unable to remove the previous asset")
+                }
+            }
+        } finally {
+            staging.delete()
+            backup.delete()
+            if (replacementFile.exists()) replacementFile.delete()
+        }
+        val newPath = destination.canonicalPath
+        val updatedLayers = layers.map { layer ->
+            if (layer.assetPath.isNotBlank() && canonicalOrOriginal(layer.assetPath) == oldPath) {
+                layer.copy(assetPath = newPath, type = if (format.animated) LayerType.GIF else LayerType.IMAGE)
+            } else layer
+        }
+        val updatedBackground = if (backgroundAssetPath.isNotBlank() &&
+            canonicalOrOriginal(backgroundAssetPath) == oldPath
+        ) newPath else backgroundAssetPath
+        return RenameResult(destination, updatedLayers, updatedBackground)
+    }
+
     private fun referenceCounts(layers: List<LayerModel>, backgroundAssetPath: String): Map<String, Int> {
         val counts = mutableMapOf<String, Int>()
         layers.mapNotNull { it.assetPath.takeIf(String::isNotBlank) }.forEach { path ->
