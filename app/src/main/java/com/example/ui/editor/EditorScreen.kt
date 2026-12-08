@@ -139,6 +139,7 @@ fun EditorScreen(
     var assetFilter by remember { mutableStateOf(com.example.data.AssetLibraryFilter.ALL) }
     var assetSort by remember { mutableStateOf(com.example.data.AssetLibrarySort.NAME) }
     var showAssetSortMenu by remember { mutableStateOf(false) }
+    var selectedAssetPath by remember { mutableStateOf<String?>(null) }
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
@@ -706,6 +707,9 @@ fun EditorScreen(
                                                 else -> "${asset.extension.uppercase()} · ${asset.sizeBytes / 1024} KB · Used ${asset.usageCount}×"
                                             }, color = Color.LightGray, fontSize = 9.sp, maxLines = 1)
                                         }
+                                        IconButton(onClick = { selectedAssetPath = asset.file.absolutePath }) {
+                                            Icon(Icons.Default.Info, "Asset details", tint = Color(0xFF80CBC4))
+                                        }
                                         IconButton(enabled = !asset.isMissing && asset.format != null, onClick = {
                                             renameAsset = asset.file; renameAssetName = asset.displayName
                                         }) { Icon(Icons.Default.Edit, "Rename asset", tint = Color.White) }
@@ -722,6 +726,24 @@ fun EditorScreen(
                                             }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Delete failed", android.widget.Toast.LENGTH_LONG).show() }
                                         }) { Icon(Icons.Default.Delete, "Delete unused asset", tint = if (asset.usageCount == 0) Color(0xFFFF8A80) else Color.Gray) }
                                     }
+                                }
+                            }
+                            val selectedAsset = assetItems.firstOrNull { it.file.absolutePath == selectedAssetPath }
+                            if (selectedAsset != null) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF202938)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (selectedAsset.format != null) {
+                                        AsyncImage(model = selectedAsset.file, contentDescription = "Asset preview", modifier = Modifier.size(76.dp).clip(RoundedCornerShape(7.dp)))
+                                    } else {
+                                        Icon(Icons.Default.BrokenImage, null, tint = Color(0xFFFF8A80), modifier = Modifier.size(76.dp))
+                                    }
+                                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                        Text(selectedAsset.file.name, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                                        Text("Format: " + selectedAsset.extension.uppercase().ifBlank { "unknown" }, color = Color.LightGray, fontSize = 9.sp)
+                                        Text("Size: " + (selectedAsset.sizeBytes / 1024) + " KB", color = Color.LightGray, fontSize = 9.sp)
+                                        Text("Used in: " + selectedAsset.usageCount + " reference(s)", color = Color.LightGray, fontSize = 9.sp)
+                                        if (selectedAsset.isAnimated) Text("Animated GIF", color = Color(0xFF80CBC4), fontSize = 9.sp)
+                                    }
+                                    IconButton(onClick = { selectedAssetPath = null }) { Icon(Icons.Default.Close, "Close details", tint = Color.White) }
                                 }
                             }
                             if (assetItems.isEmpty()) Text("No assets found. Import an image or GIF to start your library.", color = Color.Gray, fontSize = 10.sp)
