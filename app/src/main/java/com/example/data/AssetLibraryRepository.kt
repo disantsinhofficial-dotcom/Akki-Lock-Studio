@@ -18,6 +18,7 @@ data class LibraryAsset(
 }
 
 enum class AssetLibraryFilter { ALL, IMAGES, GIFS, INVALID }
+enum class AssetLibrarySort { NAME, RECENT, LARGEST, MOST_USED }
 
 /**
  * Inventory and safe file operations for the editor's shared project_assets directory.
@@ -29,7 +30,8 @@ object AssetLibraryRepository {
         layers: List<LayerModel>,
         backgroundAssetPath: String,
         query: String = "",
-        filter: AssetLibraryFilter = AssetLibraryFilter.ALL
+        filter: AssetLibraryFilter = AssetLibraryFilter.ALL,
+        sort: AssetLibrarySort = AssetLibrarySort.NAME
     ): List<LibraryAsset> {
         val root = directory.canonicalFile
         val referenced = referenceCounts(layers, backgroundAssetPath)
@@ -68,7 +70,16 @@ object AssetLibraryRepository {
                 AssetLibraryFilter.INVALID -> asset.format == null
             }
             matchesQuery && matchesFilter
-        }.sortedWith(compareBy<LibraryAsset> { !it.isMissing }.thenBy { it.displayName.lowercase(Locale.ROOT) })
+        }.sortedWith(
+            compareBy<LibraryAsset> { !it.isMissing }.thenComparator { left, right ->
+                when (sort) {
+                    AssetLibrarySort.NAME -> left.displayName.compareTo(right.displayName, ignoreCase = true)
+                    AssetLibrarySort.RECENT -> right.modifiedAt.compareTo(left.modifiedAt)
+                    AssetLibrarySort.LARGEST -> right.sizeBytes.compareTo(left.sizeBytes)
+                    AssetLibrarySort.MOST_USED -> right.usageCount.compareTo(left.usageCount)
+                }
+            }.thenBy { it.displayName.lowercase(Locale.ROOT) }
+        )
     }
 
     fun canDelete(file: File, layers: List<LayerModel>, backgroundAssetPath: String): Boolean {
