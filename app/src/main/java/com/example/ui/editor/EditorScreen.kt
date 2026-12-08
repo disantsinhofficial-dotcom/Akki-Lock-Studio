@@ -15,6 +15,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -140,6 +141,7 @@ fun EditorScreen(
     var assetSort by remember { mutableStateOf(com.example.data.AssetLibrarySort.NAME) }
     var showAssetSortMenu by remember { mutableStateOf(false) }
     var selectedAssetPath by remember { mutableStateOf<String?>(null) }
+    var selectedAssetPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
@@ -670,6 +672,17 @@ fun EditorScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${assetItems.size} asset(s) · Used assets are protected", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    selectedAssetPaths = if (selectedAssetPaths.isNotEmpty()) emptySet()
+                                    else assetItems.filter { !it.isMissing && it.format != null && it.usageCount == 0 }.map { it.file.absolutePath }.toSet()
+                                }) { Text(if (selectedAssetPaths.isEmpty()) "Select unused" else "Clear", color = Color(0xFF80CBC4), fontSize = 9.sp) }
+                                TextButton(enabled = selectedAssetPaths.isNotEmpty() && assetItems.filter { it.file.absolutePath in selectedAssetPaths }.all { !it.isMissing && it.format != null && it.usageCount == 0 }, onClick = {
+                                    val targets = assetItems.filter { it.file.absolutePath in selectedAssetPaths }
+                                    val deleted = targets.count { asset -> runCatching { com.example.data.AssetLibraryRepository.deleteUnused(asset.file, layers, backgroundAssetPath) }.getOrDefault(false) }
+                                    selectedAssetPaths = emptySet()
+                                    assetRefresh++
+                                    android.widget.Toast.makeText(context, "$deleted asset(s) deleted", android.widget.Toast.LENGTH_SHORT).show()
+                                }) { Text("Delete", color = Color(0xFFFF8A80), fontSize = 9.sp) }
                                 Box {
                                     TextButton(onClick = { showAssetSortMenu = true }) {
                                         Icon(Icons.Default.Sort, null, tint = Color.White)
@@ -695,6 +708,9 @@ fun EditorScreen(
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                         .background(Color(0xFF252B38)).padding(horizontal = 6.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = asset.file.absolutePath in selectedAssetPaths,
+                                            enabled = !asset.isMissing && asset.format != null && asset.usageCount == 0,
+                                            onCheckedChange = { checked -> selectedAssetPaths = if (checked) selectedAssetPaths + asset.file.absolutePath else selectedAssetPaths - asset.file.absolutePath })
                                         if (asset.format != null) {
                                             AsyncImage(model = asset.file, contentDescription = asset.displayName,
                                                 modifier = Modifier.size(38.dp).clip(RoundedCornerShape(5.dp)))
