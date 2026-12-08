@@ -251,6 +251,20 @@ fun EditorScreen(
             .getStringSet("favorites", emptySet())?.toSet() ?: emptySet())
     }
     var showFavoritesOnly by remember { mutableStateOf(false) }
+    val assetLibraryPrefs = remember { context.getSharedPreferences("akki_asset_library", Context.MODE_PRIVATE) }
+    var assetCollections by remember {
+        mutableStateOf(assetLibraryPrefs.getStringSet("collections", emptySet())?.toSet()?.sorted() ?: emptyList())
+    }
+    var activeAssetCollection by remember { mutableStateOf("All assets") }
+    var showCreateAssetCollection by remember { mutableStateOf(false) }
+    var assetCollectionName by remember { mutableStateOf("") }
+    var showMoveAssetCollectionMenu by remember { mutableStateOf(false) }
+    fun collectionMembers(name: String): Set<String> =
+        assetLibraryPrefs.getStringSet("collection_${name}", emptySet())?.toSet() ?: emptySet()
+    fun persistAssetCollections(updated: List<String>) {
+        assetCollections = updated.distinct().sorted()
+        assetLibraryPrefs.edit().putStringSet("collections", assetCollections.toSet()).apply()
+    }
     fun persistAssetFavorites(updated: Set<String>) {
         favoriteAssetPaths = updated
         context.getSharedPreferences("akki_asset_library", Context.MODE_PRIVATE)
@@ -686,7 +700,9 @@ fun EditorScreen(
                                     assetSearch, assetFilter, assetSort
                                 )
                             }
-                            val displayedAssetItems = if (showFavoritesOnly) assetItems.filter { it.file.absolutePath in favoriteAssetPaths } else assetItems
+                            val collectionPaths = if (activeAssetCollection == "All assets") null else collectionMembers(activeAssetCollection)
+                            val collectionFilteredItems = if (collectionPaths == null) assetItems else assetItems.filter { it.file.absolutePath in collectionPaths }
+                            val displayedAssetItems = collectionFilteredItems.filter { !showFavoritesOnly || it.file.absolutePath in favoriteAssetPaths }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = assetSearch, onValueChange = { assetSearch = it },
                                     modifier = Modifier.weight(1f), singleLine = true,
@@ -697,6 +713,70 @@ fun EditorScreen(
                                 IconButton(onClick = { assetRefresh++ }) {
                                     Icon(Icons.Default.Refresh, "Refresh assets", tint = Color.White)
                                 }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                var collectionMenuExpanded by remember { mutableStateOf(false) }
+                                Box {
+                                    OutlinedButton(onClick = { collectionMenuExpanded = true }) {
+                                        Icon(Icons.Default.FolderOpen, null)
+                                        Text(activeAssetCollection, maxLines = 1, fontSize = 10.sp)
+                                    }
+                                    DropdownMenu(expanded = collectionMenuExpanded, onDismissRequest = { collectionMenuExpanded = false }) {
+                                        DropdownMenuItem(text = { Text("All assets") }, onClick = {
+                                            activeAssetCollection = "All assets"; collectionMenuExpanded = false
+                                        })
+                                        assetCollections.forEach { collection ->
+                                            DropdownMenuItem(text = { Text(collection) }, onClick = {
+                                                activeAssetCollection = collection; collectionMenuExpanded = false
+                                            })
+                                        }
+                                    }
+                                }
+                                TextButton(onClick = { assetCollectionName = ""; showCreateAssetCollection = true }) {
+                                    Icon(Icons.Default.CreateNewFolder, null)
+                                    Text("New collection", fontSize = 10.sp)
+                                }
+                                if (selectedAssetPaths.isNotEmpty()) {
+                                    Box {
+                                        TextButton(onClick = { showMoveAssetCollectionMenu = true }) {
+                                            Icon(Icons.Default.Folder, null)
+                                            Text("Move to", fontSize = 10.sp)
+                                        }
+                                        DropdownMenu(expanded = showMoveAssetCollectionMenu, onDismissRequest = { showMoveAssetCollectionMenu = false }) {
+                                            assetCollections.forEach { collection ->
+                                                DropdownMenuItem(text = { Text(collection) }, onClick = {
+                                                    val updated = collectionMembers(collection) + selectedAssetPaths
+                                                    assetLibraryPrefs.edit().putStringSet("collection_${collection}", updated).apply()
+                                                    selectedAssetPaths = emptySet()
+                                                    showMoveAssetCollectionMenu = false
+                                                    assetRefresh++
+                                                })
+                                            }
+                                            if (assetCollections.isEmpty()) DropdownMenuItem(text = { Text("Create a collection first") }, onClick = { showMoveAssetCollectionMenu = false })
+                                        }
+                                    }
+                                }
+                            }
+                            if (showCreateAssetCollection) {
+                                AlertDialog(
+                                    onDismissRequest = { showCreateAssetCollection = false },
+                                    title = { Text("New asset collection") },
+                                    text = {
+                                        OutlinedTextField(value = assetCollectionName, onValueChange = { assetCollectionName = it },
+                                            label = { Text("Collection name") }, singleLine = true)
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            val name = assetCollectionName.trim()
+                                            if (name.isNotBlank() && name !in assetCollections && name != "All assets") {
+                                                persistAssetCollections(assetCollections + name)
+                                                activeAssetCollection = name
+                                            }
+                                            showCreateAssetCollection = false
+                                        }) { Text("Create") }
+                                    },
+                                    dismissButton = { TextButton(onClick = { showCreateAssetCollection = false }) { Text("Cancel") } }
+                                )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                                 FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = !showFavoritesOnly },
