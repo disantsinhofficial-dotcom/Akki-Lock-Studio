@@ -140,6 +140,7 @@ fun EditorScreen(
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
+    var replaceAsset by remember { mutableStateOf<File?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showFontLibrary by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
@@ -226,6 +227,22 @@ fun EditorScreen(
             assetRefresh++
             android.widget.Toast.makeText(context, "Added to Asset Library", android.widget.Toast.LENGTH_SHORT).show()
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Asset import failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    val replaceAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val current = replaceAsset
+        if (uri != null && current != null) runCatching {
+            val imported = importValidatedImageAsset(context, uri, "replacement")
+            val result = com.example.data.AssetLibraryRepository.replace(current, imported, layers, backgroundAssetPath)
+            onReplaceLayers(result.layers)
+            if (result.backgroundAssetPath != backgroundAssetPath) {
+                backgroundAssetPath = result.backgroundAssetPath
+                onUpdateCanvas(canvas.copy(backgroundAssetPath = backgroundAssetPath))
+                wallpaperPrefs.edit().putString("background_asset", backgroundAssetPath).apply()
+            }
+            assetRefresh++
+            android.widget.Toast.makeText(context, "Asset replaced", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Replace failed", android.widget.Toast.LENGTH_LONG).show() }
+        replaceAsset = null
     }
     val assetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -669,6 +686,10 @@ fun EditorScreen(
                                         IconButton(enabled = !asset.isMissing && asset.format != null, onClick = {
                                             renameAsset = asset.file; renameAssetName = asset.displayName
                                         }) { Icon(Icons.Default.Edit, "Rename asset", tint = Color.White) }
+                                        IconButton(enabled = !asset.isMissing && asset.format != null, onClick = {
+                                            replaceAsset = asset.file
+                                            replaceAssetPicker.launch(arrayOf("image/*"))
+                                        }) { Icon(Icons.Default.Sync, "Replace asset", tint = Color.White) }
                                         IconButton(enabled = !asset.isMissing && asset.usageCount == 0, onClick = {
                                             runCatching {
                                                 check(com.example.data.AssetLibraryRepository.deleteUnused(asset.file, layers, backgroundAssetPath)) {
