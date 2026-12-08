@@ -54,6 +54,26 @@ class AssetLibraryRepositoryTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun replacePreservesReferencesAndUpdatesImageTypeForGif() {
+        val directory = Files.createTempDirectory("asset-library").toFile()
+        try {
+            val original = pngFile(directory, "picture.png")
+            val replacement = File(directory, "incoming.gif").apply {
+                writeBytes("GIF89a123456".toByteArray())
+            }
+            val layers = listOf(
+                LayerModel(id = "1", name = "Image", type = LayerType.IMAGE, assetPath = original.absolutePath),
+                LayerModel(id = "2", name = "Image copy", type = LayerType.IMAGE, assetPath = original.absolutePath)
+            )
+            val result = AssetLibraryRepository.replace(original, replacement, layers, original.absolutePath)
+            assertTrue(result.file.name.endsWith(".gif"))
+            assertEquals(2, result.layers.count { it.assetPath == result.file.canonicalPath && it.type == LayerType.GIF })
+            assertEquals(result.file.canonicalPath, result.backgroundAssetPath)
+            assertFalse(original.exists())
+            assertFalse(replacement.exists())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun filtersGifAndInvalidFilesAndFindsMissingReferences() {
         val directory = Files.createTempDirectory("asset-library").toFile()
         try {
