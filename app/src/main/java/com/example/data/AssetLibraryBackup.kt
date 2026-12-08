@@ -1,0 +1,84 @@
+package com.example.data
+
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/**
+ * Portable backup for the image/GIF files in the editor asset library.
+ * Archive entries are flat filenames only; restore never extracts arbitrary paths.
+ */
+object AssetLibraryBackup {
+    data class RestoreResult(val restored: Int, val skipped: Int)
+
+    fun writeBackup(directory: File, output: OutputStream): Int {
+        require(directory.exists() || directory.mkdirs()) { "Asset folder is unavailable" }
+        val files = directory.listFiles().orEmpty()
+            .filter { it.isFile && ImageAssetValidator.detectFormat(it) != null }
+            .sortedBy { it.name.lowercase() }
+        ZipOutputStream(output).use { zip ->
+            files.forEach { file ->
+                zip.putNextEntry(ZipEntry(file.name))
+                file.inputStream().use { input -> input.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        return files.size
+    }
+
+    fun restoreBackup(input: InputStream, directory: File): RestoreResult {
+        require(directory.exists() || directory.mkdirs()) { "Asset folder is unavailable" }
+        val root = directory.canonicalFile
+        var restored = 0
+        var skipped = 0
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.isDirectory || entry.name != File(entry.name).name ||
+                    entry.name.isBlank() || entry.name.startsWith(".")
+                ) {
+                    skipped++
+                    zip.closeEntry()
+                    continue
+                }
+                val destination = File(root, entry.name)
+                if (destination.canonicalFile.parentFile != root ||
+                    destination.extension.lowercase() !in setOf("png", "jpg", "jpeg", "webp", "gif")
+                ) {
+                    skipped++
+                    zip.closeEntry()
+                    continue
+                }
+                val staging = File(root, ".restore_${System.nanoTime()}.part")
+                try {
+                    staging.outputStream().use { output -> zip.copyTo(output) }
+                    if (ImageAssetValidator.detectFormat(staging) == null) {
+                        skipped++
+                        continue
+                    }
+                    val target = uniqueDestination(destination)
+                    if (staging.renameTo(target)) restored++ else skipped++
+                } finally {
+                    staging.delete()
+                    zip.closeEntry()
+                }
+            }
+        }
+        return RestoreResult(restored, skipped)
+    }
+
+    private fun uniqueDestination(original: File): File {
+        if (!original.exists()) return original
+        val base = original.nameWithoutExtension
+        val extension = original.extension
+        var index = 1
+        while (true) {
+            val candidate = File(original.parentFile, "${base}_restored_${index}.${extension}")
+            if (!candidate.exists()) return candidate
+            index++
+        }
+    }
+}
