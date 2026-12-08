@@ -139,6 +139,7 @@ fun EditorScreen(
     var assetSearch by remember { mutableStateOf("") }
     var assetFilter by remember { mutableStateOf(com.example.data.AssetLibraryFilter.ALL) }
     var assetSort by remember { mutableStateOf(com.example.data.AssetLibrarySort.NAME) }
+    var assetQuickFilter by remember { mutableStateOf("ALL") }
     var showAssetSortMenu by remember { mutableStateOf(false) }
     var selectedAssetPath by remember { mutableStateOf<String?>(null) }
     var selectedAssetPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -702,7 +703,14 @@ fun EditorScreen(
                             }
                             val collectionPaths = if (activeAssetCollection == "All assets") null else collectionMembers(activeAssetCollection)
                             val collectionFilteredItems = if (collectionPaths == null) assetItems else assetItems.filter { it.file.absolutePath in collectionPaths }
-                            val displayedAssetItems = collectionFilteredItems.filter { !showFavoritesOnly || it.file.absolutePath in favoriteAssetPaths }
+                            val favoriteFilteredItems = collectionFilteredItems.filter { !showFavoritesOnly || it.file.absolutePath in favoriteAssetPaths }
+                            val displayedAssetItems = when (assetQuickFilter) {
+                                "USED" -> favoriteFilteredItems.filter { it.usageCount > 0 }
+                                "UNUSED" -> favoriteFilteredItems.filter { !it.isMissing && it.format != null && it.usageCount == 0 }
+                                "RECENT" -> favoriteFilteredItems.filter { !it.isMissing && it.format != null }
+                                    .sortedByDescending { it.modifiedAt }.take(10)
+                                else -> favoriteFilteredItems
+                            }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = assetSearch, onValueChange = { assetSearch = it },
                                     modifier = Modifier.weight(1f), singleLine = true,
@@ -788,6 +796,12 @@ fun EditorScreen(
                                     com.example.data.AssetLibraryFilter.INVALID to "Invalid"
                                 ).forEach { (filter, label) ->
                                     FilterChip(selected = assetFilter == filter, onClick = { assetFilter = filter },
+                                        label = { Text(label, fontSize = 9.sp) })
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf("ALL" to "All assets", "RECENT" to "Recent 10", "USED" to "Used", "UNUSED" to "Unused").forEach { (key, label) ->
+                                    FilterChip(selected = assetQuickFilter == key, onClick = { assetQuickFilter = key },
                                         label = { Text(label, fontSize = 9.sp) })
                                 }
                             }
