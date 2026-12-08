@@ -246,6 +246,24 @@ fun EditorScreen(
             android.widget.Toast.makeText(context, "Restored ${result.restored}; skipped ${result.skipped}", android.widget.Toast.LENGTH_LONG).show()
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Restore failed", android.widget.Toast.LENGTH_LONG).show() }
     }
+    var favoriteAssetPaths by remember {
+        mutableStateOf(context.getSharedPreferences("akki_asset_library", Context.MODE_PRIVATE)
+            .getStringSet("favorites", emptySet())?.toSet() ?: emptySet())
+    }
+    var showFavoritesOnly by remember { mutableStateOf(false) }
+    fun persistAssetFavorites(updated: Set<String>) {
+        favoriteAssetPaths = updated
+        context.getSharedPreferences("akki_asset_library", Context.MODE_PRIVATE)
+            .edit().putStringSet("favorites", updated).apply()
+    }
+    val multiAssetImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        var imported = 0
+        uris.forEach { uri ->
+            runCatching { importValidatedImageAsset(context, uri, "asset"); imported++ }
+        }
+        if (imported > 0) assetRefresh++
+        android.widget.Toast.makeText(context, "Imported $imported of ${uris.size} asset(s)", android.widget.Toast.LENGTH_LONG).show()
+    }
     val libraryImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
             importValidatedImageAsset(context, uri, "asset")
@@ -668,18 +686,21 @@ fun EditorScreen(
                                     assetSearch, assetFilter, assetSort
                                 )
                             }
+                            val displayedAssetItems = if (showFavoritesOnly) assetItems.filter { it.file.absolutePath in favoriteAssetPaths } else assetItems
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = assetSearch, onValueChange = { assetSearch = it },
                                     modifier = Modifier.weight(1f), singleLine = true,
                                     placeholder = { Text("Search assets") }, leadingIcon = { Icon(Icons.Default.Search, null) })
-                                IconButton(onClick = { libraryImportPicker.launch(arrayOf("image/*")) }) {
-                                    Icon(Icons.Default.AddPhotoAlternate, "Import asset", tint = Color.White)
+                                IconButton(onClick = { multiAssetImportPicker.launch(arrayOf("image/*")) }) {
+                                    Icon(Icons.Default.AddPhotoAlternate, "Import multiple assets", tint = Color.White)
                                 }
                                 IconButton(onClick = { assetRefresh++ }) {
                                     Icon(Icons.Default.Refresh, "Refresh assets", tint = Color.White)
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                                FilterChip(selected = showFavoritesOnly, onClick = { showFavoritesOnly = !showFavoritesOnly },
+                                    label = { Text("Favorites", fontSize = 9.sp) })
                                 listOf(
                                     com.example.data.AssetLibraryFilter.ALL to "All",
                                     com.example.data.AssetLibraryFilter.IMAGES to "Images",
@@ -691,7 +712,7 @@ fun EditorScreen(
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${assetItems.size} asset(s) · Used assets are protected", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                Text("${displayedAssetItems.size} asset(s) · ${favoriteAssetPaths.size} favorite(s)", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { assetBackupPicker.launch("Akki-Assets-Backup.zip") }) {
                                     Text("Backup", color = Color(0xFF80CBC4), fontSize = 9.sp)
                                 }
@@ -704,9 +725,9 @@ fun EditorScreen(
                                 }) { Text("Find duplicates", color = Color(0xFF80CBC4), fontSize = 9.sp) }
                                 TextButton(onClick = {
                                     selectedAssetPaths = if (selectedAssetPaths.isNotEmpty()) emptySet()
-                                    else assetItems.filter { !it.isMissing && it.format != null && it.usageCount == 0 }.map { it.file.absolutePath }.toSet()
+                                    else displayedAssetItems.filter { !it.isMissing && it.format != null && it.usageCount == 0 }.map { it.file.absolutePath }.toSet()
                                 }) { Text(if (selectedAssetPaths.isEmpty()) "Select unused" else "Clear", color = Color(0xFF80CBC4), fontSize = 9.sp) }
-                                TextButton(enabled = selectedAssetPaths.isNotEmpty() && assetItems.filter { it.file.absolutePath in selectedAssetPaths }.all { !it.isMissing && it.format != null && it.usageCount == 0 }, onClick = {
+                                TextButton(enabled = selectedAssetPaths.isNotEmpty() && displayedAssetItems.filter { it.file.absolutePath in selectedAssetPaths }.all { !it.isMissing && it.format != null && it.usageCount == 0 }, onClick = {
                                     val targets = assetItems.filter { it.file.absolutePath in selectedAssetPaths }
                                     val deleted = targets.count { asset -> runCatching { com.example.data.AssetLibraryRepository.deleteUnused(asset.file, layers, backgroundAssetPath) }.getOrDefault(false) }
                                     selectedAssetPaths = emptySet()
@@ -734,7 +755,7 @@ fun EditorScreen(
                                 }
                             }
                             LazyColumn(Modifier.heightIn(max = 125.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(assetItems, key = { it.file.absolutePath }) { asset ->
+                                items(displayedAssetItems, key = { it.file.absolutePath }) { asset ->
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                         .background(Color(0xFF252B38)).padding(horizontal = 6.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
@@ -752,6 +773,13 @@ fun EditorScreen(
                                                 asset.format == null -> "Invalid file · ${asset.sizeBytes} bytes"
                                                 else -> "${asset.extension.uppercase()} · ${asset.sizeBytes / 1024} KB · Used ${asset.usageCount}×"
                                             }, color = Color.LightGray, fontSize = 9.sp, maxLines = 1)
+                                        }
+                                        IconButton(onClick = {
+                                            val path = asset.file.absolutePath
+                                            persistAssetFavorites(if (path in favoriteAssetPaths) favoriteAssetPaths - path else favoriteAssetPaths + path)
+                                        }) {
+                                            Icon(if (asset.file.absolutePath in favoriteAssetPaths) Icons.Default.Star else Icons.Default.StarBorder,
+                                                "Toggle favorite", tint = Color(0xFFFFD166))
                                         }
                                         IconButton(onClick = { selectedAssetPath = asset.file.absolutePath }) {
                                             Icon(Icons.Default.Info, "Asset details", tint = Color(0xFF80CBC4))
@@ -774,7 +802,7 @@ fun EditorScreen(
                                     }
                                 }
                             }
-                            val selectedAsset = assetItems.firstOrNull { it.file.absolutePath == selectedAssetPath }
+                            val selectedAsset = displayedAssetItems.firstOrNull { it.file.absolutePath == selectedAssetPath }
                             if (selectedAsset != null) {
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF202938)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (selectedAsset.format != null) {
@@ -792,7 +820,7 @@ fun EditorScreen(
                                     IconButton(onClick = { selectedAssetPath = null }) { Icon(Icons.Default.Close, "Close details", tint = Color.White) }
                                 }
                             }
-                            if (assetItems.isEmpty()) Text("No assets found. Import an image or GIF to start your library.", color = Color.Gray, fontSize = 10.sp)
+                            if (displayedAssetItems.isEmpty()) Text(if (showFavoritesOnly) "No favorite assets yet." else "No assets found. Import an image or GIF to start your library.", color = Color.Gray, fontSize = 10.sp)
                         }
                         EditorTab.ITEMS -> {
                             Row(
