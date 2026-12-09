@@ -245,6 +245,31 @@ fun EditorScreen(
             android.widget.Toast.makeText(context, it.message ?: "Image import failed", android.widget.Toast.LENGTH_LONG).show()
         }
     }
+    val componentExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val count = context.contentResolver.openOutputStream(uri)?.use { output ->
+                com.example.data.SavedComponentArchive.export(savedComponents, output)
+            } ?: error("Could not create component ZIP")
+            android.widget.Toast.makeText(context, "Exported $count component(s)", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Component export failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    val componentImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val imported = context.contentResolver.openInputStream(uri)?.use { com.example.data.SavedComponentArchive.import(it) }
+                ?: error("Could not read component ZIP")
+            val merged = savedComponents.toMutableList()
+            imported.forEach { item ->
+                var name = item.name
+                var suffix = 2
+                while (merged.any { it.name.equals(name, ignoreCase = true) }) {
+                    name = "${item.name} (${suffix++})"
+                }
+                merged.add(item.copy(name = name))
+            }
+            persistComponents(merged)
+            android.widget.Toast.makeText(context, "Imported ${imported.size} component(s)", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Component import failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
     val assetBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) runCatching {
             val count = context.contentResolver.openOutputStream(uri)?.use { output ->
@@ -1544,7 +1569,12 @@ fun EditorScreen(
             onDismissRequest = { showComponentsDialog = false },
             title = { Text("My Components · ${savedComponents.size}") },
             text = {
-                if (savedComponents.isEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { componentExportPicker.launch("akki-components.zip") }, enabled = savedComponents.isNotEmpty()) { Text("Export ZIP") }
+                        TextButton(onClick = { componentImportPicker.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Import ZIP") }
+                    }
+                    if (savedComponents.isEmpty()) {
                     Text("No saved components yet. Select one or more layers and tap Save component.")
                 } else {
                     LazyColumn(
