@@ -10,6 +10,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipInputStream
 
 class AssetLibraryBackupTest {
     private fun pngFile(directory: File, name: String): File =
@@ -86,4 +87,52 @@ class AssetLibraryBackupTest {
             target.deleteRecursively()
         }
     }
+
+    @Test fun selectedExportContainsOnlySelectedValidFilesAndPreservesOriginals() {
+        val source = Files.createTempDirectory("asset-selected-export").toFile()
+        try {
+            val selected = pngFile(source, "selected.png")
+            val originalBytes = selected.readBytes()
+            val notSelected = pngFile(source, "not-selected.png")
+            File(source, "invalid.png").writeText("not an image")
+            val archive = ByteArrayOutputStream()
+
+            assertEquals(1, AssetLibraryBackup.writeSelectedAssets(listOf(selected, selected, File(source, "invalid.png")), archive))
+
+            val entries = linkedMapOf<String, ByteArray>()
+            ZipInputStream(ByteArrayInputStream(archive.toByteArray())).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entries[entry.name] = zip.readBytes()
+                }
+            }
+            assertEquals(setOf("selected.png"), entries.keys)
+            assertTrue(entries.getValue("selected.png").contentEquals(originalBytes))
+            assertTrue(selected.readBytes().contentEquals(originalBytes))
+            assertTrue(notSelected.isFile)
+        } finally {
+            source.deleteRecursively()
+        }
+    }
+
+    @Test fun selectedExportRenamesDuplicateBasenamesWithoutOverwriting() {
+        val firstDir = Files.createTempDirectory("asset-export-one").toFile()
+        val secondDir = Files.createTempDirectory("asset-export-two").toFile()
+        try {
+            val first = pngFile(firstDir, "same.png")
+            val second = pngFile(secondDir, "same.png").apply { writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4)) }
+            val archive = ByteArrayOutputStream()
+            assertEquals(2, AssetLibraryBackup.writeSelectedAssets(listOf(first, second), archive))
+            val names = mutableListOf<String>()
+            ZipInputStream(ByteArrayInputStream(archive.toByteArray())).use { zip ->
+                while (true) names += (zip.nextEntry?.name ?: break)
+            }
+            assertEquals(listOf("same.png", "same_2.png"), names)
+            assertTrue(first.isFile && second.isFile)
+        } finally {
+            firstDir.deleteRecursively()
+            secondDir.deleteRecursively()
+        }
+    }
+
 }
