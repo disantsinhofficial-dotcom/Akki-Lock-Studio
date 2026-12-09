@@ -1624,6 +1624,7 @@ fun EditorScreen(
                             }
                         }
                     }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showComponentsDialog = false }) { Text("Done") } }
