@@ -32,7 +32,16 @@ object AssetLibraryRepository {
         return directory.listFiles()?.asSequence()
             ?.filter { it.isFile && ImageAssetValidator.detectFormat(it) != null }
             ?.groupBy { file ->
-                digest.digest(file.readBytes()).joinToString("") { byte -> "%02x".format(byte) }
+                digest.reset()
+                file.inputStream().buffered().use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                }
+                digest.digest().joinToString("") { byte -> "%02x".format(byte) }
             }
             ?.values
             ?.filter { it.size > 1 }
