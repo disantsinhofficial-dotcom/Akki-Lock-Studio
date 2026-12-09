@@ -145,6 +145,11 @@ fun EditorScreen(
     var selectedAssetPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var duplicateAssetGroups by remember { mutableStateOf<List<List<File>>>(emptyList()) }
     var showDuplicateAssets by remember { mutableStateOf(false) }
+    var showSaveComponentDialog by remember { mutableStateOf(false) }
+    var showComponentsDialog by remember { mutableStateOf(false) }
+    var componentName by remember { mutableStateOf("") }
+    var renameComponentIndex by remember { mutableIntStateOf(-1) }
+    var renameComponentName by remember { mutableStateOf("") }
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
@@ -169,6 +174,17 @@ fun EditorScreen(
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
     var showSaveTextPresetDialog by remember { mutableStateOf(false) }
+    var savedComponents by remember {
+        mutableStateOf(com.example.data.SavedComponentCodec.decode(
+            context.getSharedPreferences("akki_components", Context.MODE_PRIVATE)
+                .getString("saved_components", "[]") ?: "[]"
+        ))
+    }
+    fun persistComponents(updated: List<com.example.data.SavedComponent>) {
+        savedComponents = updated
+        context.getSharedPreferences("akki_components", Context.MODE_PRIVATE)
+            .edit().putString("saved_components", com.example.data.SavedComponentCodec.encode(updated)).apply()
+    }
     var textPresetName by remember { mutableStateOf("") }
     var savedTextPresets by remember {
         mutableStateOf(com.example.data.SavedTextEffectPresetCodec.decode(
@@ -953,6 +969,17 @@ fun EditorScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("ITEMS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 Text(layers.size.toString() + " objects", color = Color.Gray, fontSize = 10.sp)
+                                TextButton(onClick = { showComponentsDialog = true }) {
+                                    Icon(Icons.Default.Inventory2, null, tint = Color(0xFF80CBC4))
+                                    Text("Components", color = Color(0xFF80CBC4), fontSize = 9.sp)
+                                }
+                                TextButton(
+                                    enabled = groupSelection.isNotEmpty() || selectedId != null,
+                                    onClick = {
+                                        componentName = ""
+                                        showSaveComponentDialog = true
+                                    }
+                                ) { Text("Save component", color = Color.White, fontSize = 9.sp) }
                                 IconButton(onClick = {
                                     if (groupSelection.size > 1) {
                                         val group = "group_" + System.nanoTime()
@@ -1473,6 +1500,135 @@ fun EditorScreen(
                 }
             }
         }
+    }
+
+    if (showSaveComponentDialog) {
+        val componentLayers = if (groupSelection.isNotEmpty()) layers.filter { it.id in groupSelection }
+            else layers.filter { it.id == selectedId }
+        AlertDialog(
+            onDismissRequest = { showSaveComponentDialog = false },
+            title = { Text("Save reusable component") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${componentLayers.size} layer(s) will be saved with their styling, animation and group relationships.", fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = componentName,
+                        onValueChange = { componentName = it },
+                        label = { Text("Component name") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = componentName.trim()
+                    if (name.isNotEmpty() && componentLayers.isNotEmpty()) {
+                        val duplicate = savedComponents.any { it.name.equals(name, ignoreCase = true) }
+                        if (duplicate) {
+                            android.widget.Toast.makeText(context, "A component with this name already exists", android.widget.Toast.LENGTH_SHORT).show()
+                        } else runCatching {
+                            val component = com.example.data.SavedComponent.capture(name, componentLayers)
+                            persistComponents(savedComponents + component)
+                            showSaveComponentDialog = false
+                            groupSelection = emptySet()
+                            android.widget.Toast.makeText(context, "Component saved", android.widget.Toast.LENGTH_SHORT).show()
+                        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Could not save component", android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                }, enabled = componentName.isNotBlank() && componentLayers.isNotEmpty()) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showSaveComponentDialog = false }) { Text("Cancel") } }
+        )
+    }
+    if (showComponentsDialog) {
+        AlertDialog(
+            onDismissRequest = { showComponentsDialog = false },
+            title = { Text("My Components · ${savedComponents.size}") },
+            text = {
+                if (savedComponents.isEmpty()) {
+                    Text("No saved components yet. Select one or more layers and tap Save component.")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 380.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(savedComponents.size) { index ->
+                            val component = savedComponents[index]
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF252B38)).padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(component.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("${component.layers.size} layer(s)", color = Color.LightGray, fontSize = 10.sp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    TextButton(onClick = {
+                                        runCatching {
+                                            val clones = component.instantiate(layers)
+                                            onReplaceLayers(layers + clones)
+                                            groupSelection = clones.map { it.id }.toSet()
+                                            selectedId = clones.lastOrNull()?.id
+                                            showComponentsDialog = false
+                                            android.widget.Toast.makeText(context, "Component added to project", android.widget.Toast.LENGTH_SHORT).show()
+                                        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Could not add component", android.widget.Toast.LENGTH_LONG).show() }
+                                    }) { Text("Add", fontSize = 10.sp) }
+                                    TextButton(onClick = {
+                                        var copyName = "${component.name} Copy"
+                                        var suffix = 2
+                                        while (savedComponents.any { it.name.equals(copyName, ignoreCase = true) }) {
+                                            copyName = "${component.name} Copy $suffix"
+                                            suffix++
+                                        }
+                                        persistComponents(savedComponents + component.copy(name = copyName))
+                                    }) { Text("Duplicate", fontSize = 10.sp) }
+                                    TextButton(onClick = {
+                                        renameComponentIndex = index
+                                        renameComponentName = component.name
+                                    }) { Text("Rename", fontSize = 10.sp) }
+                                    TextButton(onClick = {
+                                        persistComponents(savedComponents.filterIndexed { i, _ -> i != index })
+                                    }) { Text("Delete", color = Color(0xFFFF8A80), fontSize = 10.sp) }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showComponentsDialog = false }) { Text("Done") } }
+        )
+    }
+    if (renameComponentIndex in savedComponents.indices) {
+        AlertDialog(
+            onDismissRequest = { renameComponentIndex = -1 },
+            title = { Text("Rename component") },
+            text = {
+                OutlinedTextField(
+                    value = renameComponentName,
+                    onValueChange = { renameComponentName = it },
+                    label = { Text("Component name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleanName = renameComponentName.trim()
+                    val collision = savedComponents.withIndex().any { (i, item) ->
+                        i != renameComponentIndex && item.name.equals(cleanName, ignoreCase = true)
+                    }
+                    if (cleanName.isNotEmpty() && !collision) {
+                        persistComponents(savedComponents.mapIndexed { i, item ->
+                            if (i == renameComponentIndex) item.copy(name = cleanName) else item
+                        })
+                        renameComponentIndex = -1
+                    } else {
+                        android.widget.Toast.makeText(context, "Enter a unique component name", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }, enabled = renameComponentName.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renameComponentIndex = -1 }) { Text("Cancel") } }
+        )
     }
 
     if (showDuplicateAssets) {
