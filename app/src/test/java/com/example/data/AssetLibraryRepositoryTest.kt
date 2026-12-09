@@ -12,6 +12,24 @@ class AssetLibraryRepositoryTest {
         }
     }
 
+    @Test fun storageStatsCountsValidGifInvalidAndTotalBytes() {
+        val directory = Files.createTempDirectory("asset-storage-stats").toFile()
+        try {
+            val png = pngFile(directory, "photo.png")
+            val gif = File(directory, "motion.gif").apply { writeBytes("GIF89a123456".toByteArray()) }
+            val invalid = File(directory, "broken.png").apply { writeText("not an image") }
+
+            val stats = AssetLibraryRepository.storageStats(directory)
+
+            assertEquals(3, stats.totalFiles)
+            assertEquals(2, stats.validImages)
+            assertEquals(1, stats.animatedGifs)
+            assertEquals(1, stats.invalidFiles)
+            assertEquals(png.length() + gif.length() + invalid.length(), stats.totalBytes)
+            assertTrue(stats.formattedSize.isNotBlank())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun inventoryCountsLayerAndBackgroundReferences() {
         val directory = Files.createTempDirectory("asset-library").toFile()
         try {
