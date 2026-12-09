@@ -18,6 +18,21 @@ data class LibraryAsset(
     val extension: String get() = file.extension.lowercase(Locale.ROOT)
 }
 
+data class AssetStorageStats(
+    val totalFiles: Int,
+    val validImages: Int,
+    val animatedGifs: Int,
+    val invalidFiles: Int,
+    val totalBytes: Long
+) {
+    val formattedSize: String
+        get() = when {
+            totalBytes >= 1024L * 1024L * 1024L -> String.format(Locale.ROOT, "%.2f GB", totalBytes / (1024.0 * 1024.0 * 1024.0))
+            totalBytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", totalBytes / (1024.0 * 1024.0))
+            else -> String.format(Locale.ROOT, "%.1f KB", totalBytes / 1024.0)
+        }
+}
+
 enum class AssetLibraryFilter { ALL, IMAGES, GIFS, INVALID }
 enum class AssetLibrarySort { NAME, RECENT, LARGEST, MOST_USED }
 
@@ -26,6 +41,24 @@ enum class AssetLibrarySort { NAME, RECENT, LARGEST, MOST_USED }
  * References are compared using canonical paths so aliases cannot bypass delete protection.
  */
 object AssetLibraryRepository {
+    /** Calculates project asset storage without decoding image pixel data. */
+    fun storageStats(directory: File): AssetStorageStats {
+        val files = directory.listFiles()?.filter { it.isFile }.orEmpty()
+        var valid = 0
+        var gifs = 0
+        var invalid = 0
+        var bytes = 0L
+        files.forEach { file ->
+            bytes += file.length()
+            val format = ImageAssetValidator.detectFormat(file)
+            if (format == null) invalid++ else {
+                valid++
+                if (format.animated) gifs++
+            }
+        }
+        return AssetStorageStats(files.size, valid, gifs, invalid, bytes)
+    }
+
     /** Finds byte-identical valid image assets; no files are modified. */
     fun findDuplicates(directory: File): List<List<File>> {
         val digest = MessageDigest.getInstance("SHA-256")
