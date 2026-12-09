@@ -29,6 +29,38 @@ object AssetLibraryBackup {
         return files.size
     }
 
+    /**
+     * Exports only the supplied, validated image assets. ZIP names are flat,
+     * collision-safe basenames; source files are streamed and never modified.
+     */
+    fun writeSelectedAssets(files: List<File>, output: OutputStream): Int {
+        val seenPaths = mutableSetOf<String>()
+        val usedNames = mutableSetOf<String>()
+        val selected = files.filter { file ->
+            val canonical = runCatching { file.canonicalPath }.getOrNull() ?: return@filter false
+            file.isFile && seenPaths.add(canonical) && ImageAssetValidator.detectFormat(file) != null
+        }
+        var written = 0
+        ZipOutputStream(output).use { zip ->
+            selected.forEach { file ->
+                val base = file.name.substringBeforeLast('.', file.name).ifBlank { "asset" }
+                val extension = file.name.substringAfterLast('.', "").ifBlank {
+                    ImageAssetValidator.detectFormat(file)?.extension ?: "img"
+                }
+                var candidate = "${base}.${extension}"
+                var suffix = 2
+                while (!usedNames.add(candidate.lowercase())) {
+                    candidate = "${base}_${suffix++}.${extension}"
+                }
+                zip.putNextEntry(ZipEntry(candidate))
+                file.inputStream().use { input -> input.copyTo(zip) }
+                zip.closeEntry()
+                written++
+            }
+        }
+        return written
+    }
+
     fun restoreBackup(input: InputStream, directory: File): RestoreResult {
         require(directory.exists() || directory.mkdirs()) { "Asset folder is unavailable" }
         val root = directory.canonicalFile
