@@ -237,6 +237,15 @@ fun EditorScreen(
             android.widget.Toast.makeText(context, "$count asset(s) backed up", android.widget.Toast.LENGTH_LONG).show()
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Backup failed", android.widget.Toast.LENGTH_LONG).show() }
     }
+    val selectedAssetsExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val selectedFiles = selectedAssetPaths.map { File(it) }
+            val count = context.contentResolver.openOutputStream(uri)?.use { output ->
+                com.example.data.AssetLibraryBackup.writeSelectedAssets(selectedFiles, output)
+            } ?: error("Could not create selected-assets ZIP")
+            android.widget.Toast.makeText(context, "Exported $count selected asset(s)", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Selected export failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
     val assetRestorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
             val result = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -745,6 +754,12 @@ fun EditorScreen(
                                     Text("New collection", fontSize = 10.sp)
                                 }
                                 if (selectedAssetPaths.isNotEmpty()) {
+                                    TextButton(onClick = {
+                                        selectedAssetsExportPicker.launch("akki-selected-assets.zip")
+                                    }) {
+                                        Icon(Icons.Default.FileDownload, null, tint = Color(0xFF80CBC4))
+                                        Text("Export selected", color = Color(0xFF80CBC4), fontSize = 10.sp)
+                                    }
                                     Box {
                                         TextButton(onClick = { showMoveAssetCollectionMenu = true }) {
                                             Icon(Icons.Default.Folder, null)
@@ -854,7 +869,7 @@ fun EditorScreen(
                                         .background(Color(0xFF252B38)).padding(horizontal = 6.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(checked = asset.file.absolutePath in selectedAssetPaths,
-                                            enabled = !asset.isMissing && asset.format != null && asset.usageCount == 0,
+                                            enabled = !asset.isMissing && asset.format != null,
                                             onCheckedChange = { checked -> selectedAssetPaths = if (checked) selectedAssetPaths + asset.file.absolutePath else selectedAssetPaths - asset.file.absolutePath })
                                         if (asset.format != null) {
                                             AsyncImage(model = asset.file, contentDescription = asset.displayName,
