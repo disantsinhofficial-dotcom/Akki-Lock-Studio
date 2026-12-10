@@ -1807,6 +1807,7 @@ fun EditorScreen(
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 OutlinedTextField(value = selected.name, onValueChange = { onUpdateLayer(selected.copy(name = it)) }, label = { Text("Name") })
                 OutlinedTextField(value = selected.textContent, onValueChange = { onUpdateLayer(selected.copy(textContent = it)) }, label = { Text("Text") })
+                OutlinedTextField(value = selected.visibilityFormula, onValueChange = { onUpdateLayer(selected.copy(visibilityFormula = it)) }, label = { Text("Visibility formula (e.g. battery > 20 AND charging == 1)") })
                 OutlinedTextField(value = selected.x.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(x = v)) } }, label = { Text("X") })
                 OutlinedTextField(value = selected.y.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(y = v)) } }, label = { Text("Y") })
                 OutlinedTextField(value = selected.width.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(width = v.coerceAtLeast(1f))) } }, label = { Text("Width") })
