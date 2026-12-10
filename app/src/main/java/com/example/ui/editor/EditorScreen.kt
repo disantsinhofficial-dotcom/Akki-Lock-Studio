@@ -920,7 +920,7 @@ fun EditorScreen(
                                             ) {
                                                 val members = collectionMembers(collectionToRename)
                                                 assetLibraryPrefs.edit()
-                                                    .remove("collection_\$collectionToRename")
+                                                    .remove("collection_" + collectionToRename)
                                                     .putStringSet("collection_\$newName", members)
                                                     .apply()
                                                 persistAssetCollections(assetCollections.map {
@@ -944,7 +944,7 @@ fun EditorScreen(
                                     text = { Text("Assets will remain in your library. Only the collection and its grouping will be removed.") },
                                     confirmButton = {
                                         TextButton(onClick = {
-                                            assetLibraryPrefs.edit().remove("collection_\$collectionToDelete").apply()
+                                            assetLibraryPrefs.edit().remove("collection_" + collectionToDelete).apply()
                                             persistAssetCollections(assetCollections - collectionToDelete)
                                             if (activeAssetCollection == collectionToDelete) activeAssetCollection = "All assets"
                                             deleteAssetCollection = null
