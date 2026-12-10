@@ -732,7 +732,7 @@ fun EditorScreen(
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                         }
                                         LayerType.IMAGE -> AsyncImage(model = File(layer.assetPath), contentDescription = layer.name, modifier = Modifier.fillMaxSize())
-                                        LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath) }, update = { it.setSource(layer.assetPath) }, modifier = Modifier.fillMaxSize())
+                                        LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath).apply { setPlaybackSpeed(layer.gifPlaybackSpeed) } }, update = { it.setSource(layer.assetPath); it.setPlaybackSpeed(layer.gifPlaybackSpeed) }, modifier = Modifier.fillMaxSize())
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.PROGRESS -> Box(Modifier.fillMaxSize().background(Color(0xFF777777), RoundedCornerShape(100.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth((layer.progressValue / layer.progressMax.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))) }
@@ -1272,6 +1272,16 @@ fun EditorScreen(
                                 }
                             }
                             selected?.let { layer ->
+                                if (layer.type == LayerType.GIF) {
+                                    Text("GIF PLAYBACK SPEED · ${String.format(java.util.Locale.US, "%.2f", layer.gifPlaybackSpeed)}×", color = Color(0xFFE6E6E6), fontSize = 10.sp)
+                                    Slider(
+                                        value = layer.gifPlaybackSpeed.coerceIn(0.25f, 3f),
+                                        onValueChange = { onUpdateLayer(layer.copy(gifPlaybackSpeed = it)) },
+                                        valueRange = 0.25f..3f,
+                                        steps = 10
+                                    )
+                                    Text("0.25× slower  ·  1× original  ·  3× faster", color = Color.LightGray, fontSize = 9.sp)
+                                }
                                 var triggerMenuExpanded by remember(layer.id) { mutableStateOf(false) }
                                 ExposedDropdownMenuBox(
                                     expanded = triggerMenuExpanded,
