@@ -14,6 +14,7 @@ class AddItemCatalogTest {
         assertTrue(definitions.any { it.title == "Clock Component" && it.componentKind == "CLOCK" })
         assertTrue(definitions.any { it.title == "Battery Component" && it.componentKind == "BATTERY" })
         assertTrue(definitions.any { it.title == "Music Component" && it.componentKind == "MUSIC" })
+        assertTrue(definitions.any { it.title == "Weather" && it.type == LayerType.WEATHER })
     }
 
     @Test
