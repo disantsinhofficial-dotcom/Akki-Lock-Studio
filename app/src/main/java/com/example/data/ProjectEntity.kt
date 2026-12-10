@@ -65,6 +65,8 @@ data class LayerModel(
     /** Delay between successive character/word entrances, in milliseconds. */
     val textAnimationStaggerMs: Long = 35L,
     val assetPath: String = "",
+    /** Playback rate for GIF layers; 1.0 is original speed. */
+    val gifPlaybackSpeed: Float = 1f,
     val blurRadius: Float = 0f,
     val glowRadius: Float = 0f,
     val isLocked: Boolean = false,
