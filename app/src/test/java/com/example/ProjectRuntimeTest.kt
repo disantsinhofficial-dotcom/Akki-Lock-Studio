@@ -151,6 +151,31 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun resolvesFormulaTextAndTemplateTokens() {
+        val globals = mapOf("battery" to 65.0, "hour" to 9.0)
+        assertEquals("75", ProjectRuntime.resolveDynamicText("Battery", "battery + 10", globals))
+        assertEquals("Battery 65% at 9", ProjectRuntime.resolveDynamicText("Battery ${battery}% at ${hour}", "", globals))
+        assertEquals("Next: 70", ProjectRuntime.resolveDynamicText("Next: {{battery + 5}}", "", globals))
+        assertEquals("Battery {{missing}}", ProjectRuntime.resolveDynamicText("Battery {{missing}}", "", globals))
+    }
+
+    @Test
+    fun evaluatesOrderedColorRulesAndDefaultFallback() {
+        val globals = mapOf("battery" to 15.0, "charging" to 1.0)
+        assertEquals("#FFFF0000", ProjectRuntime.evaluateColorRules("battery < 20 => #FFFF0000; default => #FF00FF00", globals))
+        assertEquals("#FF00FF00", ProjectRuntime.evaluateColorRules("battery < 10 => #FFFF0000; default => #FF00FF00", globals))
+        assertEquals(null, ProjectRuntime.evaluateColorRules("battery < 10 => red", globals))
+        assertEquals(null, ProjectRuntime.evaluateColorRules("", globals))
+    }
+
+    @Test
+    fun resolvesFormulaDrivenGlobalValuesForPreview() {
+        val globals = mapOf("battery" to ("65" to ""), "remaining" to ("0" to "100 - battery"))
+        val resolved = ProjectRuntime.resolveGlobals(globals)
+        assertEquals(65.0, resolved["battery"]!!, 0.0001)
+        assertEquals(35.0, resolved["remaining"]!!, 0.0001)
+    }
+    @Test
     fun rejectsMalformedBooleanExpressions() {
         val values = mapOf("battery" to 50.0)
         assertNull(ProjectRuntime.evaluateCondition("battery > ", values))
