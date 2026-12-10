@@ -4,6 +4,123 @@ import kotlin.math.pow
 
 /** Small deterministic runtime for project globals, numeric formulas and keyframe tracks. */
 object ProjectRuntime {
+    /** Evaluates a boolean expression with comparisons, NOT, AND and OR. Returns null for invalid input. */
+    fun evaluateCondition(expression: String, globals: Map<String, Double>): Boolean? =
+        runCatching { conditionValue(expression.trim(), globals) }.getOrNull()
+
+    /** Evaluates one of two numeric formulas after checking a boolean condition. */
+    fun evaluateConditional(
+        condition: String,
+        whenTrue: String,
+        whenFalse: String,
+        globals: Map<String, Double>
+    ): Double? {
+        val accepted = evaluateCondition(condition, globals) ?: return null
+        return evaluateFormula(if (accepted) whenTrue else whenFalse, globals)
+    }
+
+    private fun conditionValue(source: String, globals: Map<String, Double>): Boolean {
+        val input = stripOuterParentheses(source.trim())
+        require(input.isNotEmpty()) { "Empty condition" }
+
+        splitLogical(input, "OR").takeIf { it.size > 1 }?.let { parts ->
+            return parts.any { conditionValue(it, globals) }
+        }
+        splitLogical(input, "AND").takeIf { it.size > 1 }?.let { parts ->
+            return parts.all { conditionValue(it, globals) }
+        }
+        if (input.startsWith("NOT ", ignoreCase = true)) {
+            return !conditionValue(input.substring(4), globals)
+        }
+        if (input.startsWith("!")) return !conditionValue(input.substring(1), globals)
+
+        val comparison = findComparison(input)
+        if (comparison != null) {
+            val left = evaluateFormula(input.substring(0, comparison.first), globals)
+                ?: error("Invalid left comparison value")
+            val right = evaluateFormula(input.substring(comparison.first + comparison.second.length), globals)
+                ?: error("Invalid right comparison value")
+            return when (comparison.second) {
+                ">=" -> left >= right
+                "<=" -> left <= right
+                "==" -> left == right
+                "!=" -> left != right
+                ">" -> left > right
+                "<" -> left < right
+                else -> error("Unsupported comparison")
+            }
+        }
+        return when (input.lowercase()) {
+            "true" -> true
+            "false" -> false
+            else -> (evaluateFormula(input, globals) ?: error("Invalid condition")) != 0.0
+        }
+    }
+
+    private fun splitLogical(source: String, operator: String): List<String> {
+        val parts = mutableListOf<String>()
+        var depth = 0
+        var start = 0
+        var index = 0
+        while (index <= source.length - operator.length) {
+            when (source[index]) {
+                '(' -> depth++
+                ')' -> depth--
+            }
+            if (depth == 0 && source.regionMatches(index, operator, 0, operator.length, ignoreCase = true)) {
+                val before = source.getOrNull(index - 1)
+                val after = source.getOrNull(index + operator.length)
+                val leftBoundary = before == null || before.isWhitespace() || before == ')'
+                val rightBoundary = after == null || after.isWhitespace() || after == '('
+                if (leftBoundary && rightBoundary) {
+                    parts += source.substring(start, index).trim()
+                    index += operator.length
+                    start = index
+                    continue
+                }
+            }
+            index++
+        }
+        if (parts.isEmpty()) return listOf(source)
+        parts += source.substring(start).trim()
+        require(parts.all { it.isNotEmpty() }) { "Incomplete logical expression" }
+        return parts
+    }
+
+    private fun findComparison(source: String): Pair<Int, String>? {
+        var depth = 0
+        var index = 0
+        while (index < source.length) {
+            when (source[index]) {
+                '(' -> depth++
+                ')' -> depth--
+            }
+            if (depth == 0) {
+                val operator = listOf(">=", "<=", "==", "!=", ">", "<")
+                    .firstOrNull { source.startsWith(it, index) }
+                if (operator != null) return index to operator
+            }
+            index++
+        }
+        return null
+    }
+
+    private fun stripOuterParentheses(source: String): String {
+        var value = source
+        while (value.startsWith("(") && value.endsWith(")")) {
+            var depth = 0
+            var enclosesAll = true
+            value.forEachIndexed { index, char ->
+                if (char == '(') depth++
+                if (char == ')') depth--
+                if (depth == 0 && index != value.lastIndex) enclosesAll = false
+            }
+            if (!enclosesAll || depth != 0) break
+            value = value.substring(1, value.length - 1).trim()
+        }
+        return value
+    }
+
     /** Repeat count means additional cycles after the first play; zero means infinite when looping. */
     fun shouldStopAnimation(loopEnabled: Boolean, repeatCount: Int, completedCycles: Int): Boolean =
         !loopEnabled || (repeatCount > 0 && completedCycles > repeatCount.coerceAtLeast(0))
