@@ -756,7 +756,7 @@ fun EditorScreen(
                                         LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
                                         LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
                                         LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
-                                        LayerType.WEATHER -> Text("Weather widget", color = Color.White, fontSize = 13.sp)
+                                        LayerType.WEATHER -> Column { Text("Weather · live", color = Color.White, fontSize = 13.sp); Text(if (layer.weatherLatitude == 0f && layer.weatherLongitude == 0f) "Set coordinates in properties" else "${layer.weatherLatitude}, ${layer.weatherLongitude}", color = Color.LightGray, fontSize = 10.sp) }
                                         LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
                                         LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
                                         else -> Text(layer.name, color = Color.White, fontSize = 12.sp)
