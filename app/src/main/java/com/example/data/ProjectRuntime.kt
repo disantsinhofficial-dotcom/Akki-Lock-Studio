@@ -9,6 +9,10 @@ object ProjectRuntime {
         runCatching { conditionValue(expression.trim(), globals) }.getOrNull()
 
     /** Evaluates one of two numeric formulas after checking a boolean condition. */
+    /** Blank or invalid conditions fail open so a typo never makes content disappear. */
+    fun isVisible(visibilityFormula: String, globals: Map<String, Double>): Boolean =
+        visibilityFormula.isBlank() || evaluateCondition(visibilityFormula, globals) != false
+
     fun evaluateConditional(
         condition: String,
         whenTrue: String,
