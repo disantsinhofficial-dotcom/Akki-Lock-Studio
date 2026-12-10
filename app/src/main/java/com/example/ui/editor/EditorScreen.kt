@@ -739,7 +739,13 @@ fun EditorScreen(
                                                 .clip(RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp))
                                                 .then(if (layer.borderWidth > 0f && layer.borderColor.isNotBlank() && layer.borderColor != "#00000000") Modifier.border(layer.borderWidth.dp, layerColor(layer.borderColor), RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp)) else Modifier)
                                         )
-                                        LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath).apply { setPlaybackSpeed(layer.gifPlaybackSpeed) } }, update = { it.setSource(layer.assetPath); it.setPlaybackSpeed(layer.gifPlaybackSpeed) }, modifier = Modifier.fillMaxSize())
+                                        LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(
+                                            factory = { GifPreviewView(it, layer.assetPath).apply { setPlaybackSpeed(layer.gifPlaybackSpeed) } },
+                                            update = { it.setSource(layer.assetPath); it.setPlaybackSpeed(layer.gifPlaybackSpeed) },
+                                            modifier = Modifier.fillMaxSize()
+                                                .clip(RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp))
+                                                .then(if (layer.borderWidth > 0f && layer.borderColor.isNotBlank() && layer.borderColor != "#00000000") Modifier.border(layer.borderWidth.dp, layerColor(layer.borderColor), RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp)) else Modifier)
+                                        )
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.PROGRESS -> Box(Modifier.fillMaxSize().background(Color(0xFF777777), RoundedCornerShape(100.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth((layer.progressValue / layer.progressMax.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))) }
