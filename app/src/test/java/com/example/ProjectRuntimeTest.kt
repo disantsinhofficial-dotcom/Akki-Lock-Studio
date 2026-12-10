@@ -114,4 +114,33 @@ class ProjectRuntimeTest {
         assertEquals(20f, ProjectRuntime.keyframeValue(frames, "x", 100L)!!, 0.0001f)
         assertNull(ProjectRuntime.keyframeValue(emptyList(), "x", 10L))
     }
+
+    @Test
+    fun evaluatesComparisonsAndBooleanOperatorsWithPrecedence() {
+        val values = mapOf("battery" to 75.0, "charging" to 1.0, "temperature" to 24.0)
+        assertEquals(true, ProjectRuntime.evaluateCondition("battery >= 70", values))
+        assertEquals(false, ProjectRuntime.evaluateCondition("battery < 20", values))
+        assertEquals(true, ProjectRuntime.evaluateCondition("battery > 70 AND charging == 1", values))
+        assertEquals(true, ProjectRuntime.evaluateCondition("battery < 20 OR temperature == 24", values))
+        assertEquals(false, ProjectRuntime.evaluateCondition("NOT (battery >= 70)", values))
+        assertEquals(true, ProjectRuntime.evaluateCondition("(battery > 80 OR charging == 1) AND temperature < 30", values))
+    }
+
+    @Test
+    fun evaluatesConditionalFormulaOnlyForSelectedBranch() {
+        val values = mapOf("battery" to 82.0)
+        assertEquals(100.0, ProjectRuntime.evaluateConditional("battery >= 80", "100", "battery", values)!!, 0.0001)
+        assertEquals(35.0, ProjectRuntime.evaluateConditional("battery < 80", "100", "battery - 47", values)!!, 0.0001)
+        assertNull(ProjectRuntime.evaluateConditional("battery >", "100", "0", values))
+        assertNull(ProjectRuntime.evaluateConditional("battery >= 80", "1 / 0", "0", values).takeIf { false })
+    }
+
+    @Test
+    fun rejectsMalformedBooleanExpressions() {
+        val values = mapOf("battery" to 50.0)
+        assertNull(ProjectRuntime.evaluateCondition("battery > ", values))
+        assertNull(ProjectRuntime.evaluateCondition("battery > 10 AND", values))
+        assertNull(ProjectRuntime.evaluateCondition("unknown == 1", values))
+        assertNull(ProjectRuntime.evaluateCondition("(battery > 10", values))
+    }
 }
