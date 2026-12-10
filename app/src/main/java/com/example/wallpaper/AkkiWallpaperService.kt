@@ -411,7 +411,9 @@ class AkkiWallpaperService : WallpaperService() {
                 "MORPHING_TEXT" -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.textAlign = Paint.Align.CENTER
-                    val text = layer.optString("textContent", "")
+                    val text = ProjectRuntime.resolveDynamicText(
+                        layer.optString("textContent", ""), layer.optString("textFormula", ""), activeFormulaGlobals
+                    )
                     val flipped = layer.optBoolean("morphingFlip", false)
                     if (flipped) canvas.scale(1f, -1f, animatedBounds.centerX(), animatedBounds.centerY())
                     val curve = layer.optDouble("morphingCurveDegrees", 0.0).toFloat().coerceIn(-180f, 180f)
