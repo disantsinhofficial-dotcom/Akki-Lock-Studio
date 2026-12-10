@@ -1,6 +1,8 @@
 package com.example
 
 import com.example.data.AnimationKeyframe
+import com.example.data.LayerModel
+import com.example.data.LayerType
 import com.example.data.ProjectRuntime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
