@@ -319,6 +319,7 @@ class AkkiWallpaperService : WallpaperService() {
                     canvas.scale(designScale, designScale)
                     val stackLayout = stackPositions(layers)
                     val formulaGlobals = projectGlobals(layers)
+                    activeFormulaGlobals = formulaGlobals
                     for (i in 0 until layers.length()) {
                         val layer = layers.optJSONObject(i) ?: continue
                         if (layer.optBoolean("isHidden", false)) continue
