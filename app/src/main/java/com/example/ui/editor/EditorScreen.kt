@@ -1191,6 +1191,12 @@ fun EditorScreen(
                                         Slider(value = selected.y.coerceIn(-640f, 1280f), onValueChange = { onUpdateLayer(selected.copy(y = it)) }, valueRange = -640f..1280f, modifier = Modifier.weight(1f))
                                         Text(selected.y.roundToInt().toString(), color = Color(0xFFE6E6E6), fontSize = 9.sp)
                                     }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(
+                                            onClick = { onUpdateLayer(selected.copy(x = 100f, y = 100f, rotation = 0f, scale = 1f)) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) { Text("Reset transform", fontSize = 9.sp) }
+                                    }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Scale", color = Color.Gray, fontSize = 10.sp)
