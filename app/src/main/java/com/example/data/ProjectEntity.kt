@@ -65,6 +65,8 @@ data class LayerModel(
     /** Delay between successive character/word entrances, in milliseconds. */
     val textAnimationStaggerMs: Long = 35L,
     val assetPath: String = "",
+    /** Image fitting mode: STRETCH, FIT_CENTER, or CENTER_CROP. */
+    val imageContentMode: String = "STRETCH",
     /** Playback rate for GIF layers; 1.0 is original speed. */
     val gifPlaybackSpeed: Float = 1f,
     val blurRadius: Float = 0f,
