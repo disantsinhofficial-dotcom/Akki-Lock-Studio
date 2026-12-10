@@ -1808,6 +1808,20 @@ fun EditorScreen(
                 OutlinedTextField(value = selected.name, onValueChange = { onUpdateLayer(selected.copy(name = it)) }, label = { Text("Name") })
                 OutlinedTextField(value = selected.textContent, onValueChange = { onUpdateLayer(selected.copy(textContent = it)) }, label = { Text("Text") })
                 OutlinedTextField(value = selected.visibilityFormula, onValueChange = { onUpdateLayer(selected.copy(visibilityFormula = it)) }, label = { Text("Visibility formula (e.g. battery > 20 AND charging == 1)") })
+                OutlinedTextField(value = selected.textFormula, onValueChange = { onUpdateLayer(selected.copy(textFormula = it)) }, label = { Text("Text formula (e.g. battery + 10)") })
+                OutlinedTextField(value = selected.colorFormula, onValueChange = { onUpdateLayer(selected.copy(colorFormula = it)) }, label = { Text("Color rules (e.g. battery < 20 => #FFFF0000; default => #FF00FF00)") })
+                val formulaValues = ProjectRuntime.resolveGlobals(globals.associate { it.name to (it.value to it.formula) })
+                val resolvedTextPreview = ProjectRuntime.resolveDynamicText(selected.textContent, selected.textFormula, formulaValues)
+                val resolvedColorPreview = ProjectRuntime.evaluateColorRules(selected.colorFormula, formulaValues)
+                Text("FORMULA PREVIEW", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Text: $resolvedTextPreview", style = MaterialTheme.typography.bodySmall)
+                Text("Color: ${resolvedColorPreview ?: "Using base color"}", style = MaterialTheme.typography.bodySmall)
+                if (selected.textFormula.isNotBlank() && resolvedTextPreview == selected.textContent) {
+                    Text("Text formula is invalid or uses an unavailable global.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (selected.colorFormula.isNotBlank() && resolvedColorPreview == null) {
+                    Text("Color rules are invalid or no rule matched; base color is kept.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(value = selected.x.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(x = v)) } }, label = { Text("X") })
                 OutlinedTextField(value = selected.y.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(y = v)) } }, label = { Text("Y") })
                 OutlinedTextField(value = selected.width.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(width = v.coerceAtLeast(1f))) } }, label = { Text("Width") })
