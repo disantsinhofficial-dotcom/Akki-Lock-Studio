@@ -16,8 +16,8 @@ class ComponentDraftTest {
         assertEquals(2, summary.layerCount)
         assertEquals(listOf("Original"), summary.textSamples)
         assertEquals(2, summary.colorSamples.size)
-        assertEquals(280f, summary.canvasFootprint.first)
-        assertEquals(160f, summary.canvasFootprint.second)
+        assertEquals(300f, summary.canvasFootprint.first)
+        assertEquals(200f, summary.canvasFootprint.second)
     }
 
     @Test fun overridesApplyToCloneAndLeaveSavedComponentUnchanged() {
