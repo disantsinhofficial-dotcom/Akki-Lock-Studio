@@ -731,7 +731,14 @@ fun EditorScreen(
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                         }
-                                        LayerType.IMAGE -> AsyncImage(model = File(layer.assetPath), contentDescription = layer.name, contentScale = when (layer.imageContentMode) { "FIT_CENTER" -> androidx.compose.ui.layout.ContentScale.Fit; "CENTER_CROP" -> androidx.compose.ui.layout.ContentScale.Crop; else -> androidx.compose.ui.layout.ContentScale.FillBounds }, modifier = Modifier.fillMaxSize())
+                                        LayerType.IMAGE -> AsyncImage(
+                                            model = File(layer.assetPath),
+                                            contentDescription = layer.name,
+                                            contentScale = when (layer.imageContentMode) { "FIT_CENTER" -> androidx.compose.ui.layout.ContentScale.Fit; "CENTER_CROP" -> androidx.compose.ui.layout.ContentScale.Crop; else -> androidx.compose.ui.layout.ContentScale.FillBounds },
+                                            modifier = Modifier.fillMaxSize()
+                                                .clip(RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp))
+                                                .then(if (layer.borderWidth > 0f && layer.borderColor.isNotBlank() && layer.borderColor != "#00000000") Modifier.border(layer.borderWidth.dp, layerColor(layer.borderColor), RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp)) else Modifier)
+                                        )
                                         LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath).apply { setPlaybackSpeed(layer.gifPlaybackSpeed) } }, update = { it.setSource(layer.assetPath); it.setPlaybackSpeed(layer.gifPlaybackSpeed) }, modifier = Modifier.fillMaxSize())
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
