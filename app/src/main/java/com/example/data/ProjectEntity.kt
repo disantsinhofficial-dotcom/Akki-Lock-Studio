@@ -103,6 +103,8 @@ data class LayerModel(
     val keyframes: List<AnimationKeyframe> = emptyList(),
     val globalName: String = "",
     val formula: String = "",
+    /** Boolean formula controlling runtime visibility; blank keeps the layer visible. */
+    val visibilityFormula: String = "",
     val morphingCurveDegrees: Float = 0f,
     val morphingFlip: Boolean = false,
     val seriesSource: String = "DATE",
