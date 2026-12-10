@@ -112,7 +112,7 @@ class AkkiWallpaperService : WallpaperService() {
                 when {
                     hasAnimatedLayers() -> handler.postDelayed(this, FRAME_INTERVAL_MS)
                     hasPendingTimedTriggers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
-                    hasClockLayers() || hasBatteryLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
+                    hasClockLayers() || hasBatteryLayers() || hasWeatherLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
                 }
             }
         }
@@ -282,6 +282,15 @@ class AkkiWallpaperService : WallpaperService() {
             }
             return false
         }
+        private fun hasWeatherLayers(): Boolean {
+            val layers = projectLayers()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                if (!layer.optBoolean("isHidden", false) && layer.optString("type") == "WEATHER") return true
+            }
+            return false
+        }
+
         private fun hasBatteryLayers(): Boolean {
             val layers = projectLayers()
             for (i in 0 until layers.length()) {
@@ -441,6 +450,26 @@ class AkkiWallpaperService : WallpaperService() {
                         )
                     }
                     paint.textAlign = Paint.Align.LEFT
+                }
+                "WEATHER" -> {
+                    val latitude = layer.optDouble("weatherLatitude", 0.0).toFloat()
+                    val longitude = layer.optDouble("weatherLongitude", 0.0).toFloat()
+                    val snapshot = WeatherDataRepository.read(this@AkkiWallpaperService, latitude, longitude)
+                    WeatherDataRepository.refresh(this@AkkiWallpaperService, latitude, longitude) {
+                        handler.post {
+                            if (visible && surfaceReady) {
+                                handler.removeCallbacks(frame)
+                                handler.post(frame)
+                            }
+                        }
+                    }
+                    paint.textSize = layer.optDouble("fontSize", 24.0).toFloat().coerceIn(12f, 96f)
+                    val title = snapshot?.summary ?: if (latitude == 0f && longitude == 0f) "Set weather location" else "Loading weather…"
+                    LayerStyleRenderer.drawStyledText(canvas, title, animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
+                    if (snapshot != null && animatedBounds.height() > paint.textSize * 1.6f) {
+                        paint.textSize = (paint.textSize * 0.55f).coerceAtLeast(10f)
+                        LayerStyleRenderer.drawStyledText(canvas, snapshot.details, animatedBounds.left, animatedBounds.top + paint.textSize * 2.2f, paint, layer)
+                    }
                 }
                 "SERIES" -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
