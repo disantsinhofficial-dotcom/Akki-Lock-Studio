@@ -1170,6 +1170,27 @@ fun EditorScreen(
                                             )
                                         }
                                     }
+                                    Text("ALIGN TO CANVAS", color = Color(0xFFE6E6E6), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        TextButton(onClick = { onUpdateLayer(selected.copy(x = 0f)) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Left", fontSize = 9.sp) }
+                                        TextButton(onClick = { onUpdateLayer(selected.copy(x = ((320f - selected.width) / 2f).coerceAtLeast(0f)) ) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Center", fontSize = 9.sp) }
+                                        TextButton(onClick = { onUpdateLayer(selected.copy(x = (320f - selected.width).coerceAtLeast(0f))) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Right", fontSize = 9.sp) }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        TextButton(onClick = { onUpdateLayer(selected.copy(y = 0f)) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Top", fontSize = 9.sp) }
+                                        TextButton(onClick = { onUpdateLayer(selected.copy(y = ((640f - selected.height) / 2f).coerceAtLeast(0f))) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Middle", fontSize = 9.sp) }
+                                        TextButton(onClick = { onUpdateLayer(selected.copy(y = (640f - selected.height).coerceAtLeast(0f))) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text("Bottom", fontSize = 9.sp) }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("X", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(16.dp))
+                                        Slider(value = selected.x.coerceIn(-320f, 640f), onValueChange = { onUpdateLayer(selected.copy(x = it)) }, valueRange = -320f..640f, modifier = Modifier.weight(1f))
+                                        Text(selected.x.roundToInt().toString(), color = Color(0xFFE6E6E6), fontSize = 9.sp)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Y", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(16.dp))
+                                        Slider(value = selected.y.coerceIn(-640f, 1280f), onValueChange = { onUpdateLayer(selected.copy(y = it)) }, valueRange = -640f..1280f, modifier = Modifier.weight(1f))
+                                        Text(selected.y.roundToInt().toString(), color = Color(0xFFE6E6E6), fontSize = 9.sp)
+                                    }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Scale", color = Color.Gray, fontSize = 10.sp)
