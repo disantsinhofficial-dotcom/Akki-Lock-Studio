@@ -21,7 +21,6 @@ data class ComponentDraftOverrides(
     /** Applies the draft only to a new component value; the saved source remains untouched. */
     fun applyTo(component: SavedComponent): SavedComponent {
         var textApplied = false
-        var colorApplied = false
         var sizeApplied = false
         val edited = component.layers.map { layer ->
             var result = layer
@@ -29,10 +28,7 @@ data class ComponentDraftOverrides(
                 result = result.copy(textContent = textContent)
                 textApplied = true
             }
-            if (!colorApplied && colorHex != null) {
-                result = result.copy(colorHex = colorHex)
-                colorApplied = true
-            }
+            if (colorHex != null) result = result.copy(colorHex = colorHex)
             if (!sizeApplied && (fontSize != null || width != null || height != null) &&
                 layer.type in setOf(LayerType.TEXT, LayerType.MORPHING_TEXT)) {
                 result = result.copy(
