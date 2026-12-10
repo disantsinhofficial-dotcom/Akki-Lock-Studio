@@ -136,6 +136,21 @@ class ProjectRuntimeTest {
     }
 
     @Test
+    fun visibilityFormulaSupportsDynamicConditionsAndDefaultsVisible() {
+        val globals = mapOf("battery" to 65.0, "charging" to 1.0)
+        assertEquals(true, ProjectRuntime.isVisible("", globals))
+        assertEquals(true, ProjectRuntime.isVisible("battery > 20 AND charging == 1", globals))
+        assertEquals(false, ProjectRuntime.isVisible("battery < 20", globals))
+    }
+
+    @Test
+    fun invalidVisibilityFormulaFailsOpenInsteadOfHidingContent() {
+        val globals = mapOf("battery" to 65.0)
+        assertEquals(true, ProjectRuntime.isVisible("battery >", globals))
+        assertEquals(true, ProjectRuntime.isVisible("missingValue == 1", globals))
+    }
+
+    @Test
     fun rejectsMalformedBooleanExpressions() {
         val values = mapOf("battery" to 50.0)
         assertNull(ProjectRuntime.evaluateCondition("battery > ", values))
