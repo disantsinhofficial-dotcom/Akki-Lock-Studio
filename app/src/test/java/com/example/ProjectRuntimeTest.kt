@@ -132,7 +132,7 @@ class ProjectRuntimeTest {
         assertEquals(100.0, ProjectRuntime.evaluateConditional("battery >= 80", "100", "battery", values)!!, 0.0001)
         assertEquals(35.0, ProjectRuntime.evaluateConditional("battery < 80", "100", "battery - 47", values)!!, 0.0001)
         assertNull(ProjectRuntime.evaluateConditional("battery >", "100", "0", values))
-        assertNull(ProjectRuntime.evaluateConditional("battery >= 80", "1 / 0", "0", values).takeIf { false })
+        assertNull(ProjectRuntime.evaluateConditional("battery >= 80", "1 / 0", "0", values))
     }
 
     @Test
