@@ -176,6 +176,15 @@ class ProjectRuntimeTest {
         assertEquals(35.0, resolved["remaining"]!!, 0.0001)
     }
     @Test
+    fun gifPlaybackTimingHonorsSpeedAndBounds() {
+        assertEquals(2000L, ProjectRuntime.gifFrameTimeMs(1000L, 2f))
+        assertEquals(500L, ProjectRuntime.gifFrameTimeMs(1000L, 0.5f))
+        assertEquals(250L, ProjectRuntime.gifFrameTimeMs(1000L, 0.1f))
+        assertEquals(3000L, ProjectRuntime.gifFrameTimeMs(1000L, 5f))
+        assertEquals(0L, ProjectRuntime.gifFrameTimeMs(-100L, 1f))
+    }
+
+    @Test
     fun rejectsMalformedBooleanExpressions() {
         val values = mapOf("battery" to 50.0)
         assertNull(ProjectRuntime.evaluateCondition("battery > ", values))
