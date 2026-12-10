@@ -921,7 +921,7 @@ fun EditorScreen(
                                                 val members = collectionMembers(collectionToRename)
                                                 assetLibraryPrefs.edit()
                                                     .remove("collection_" + collectionToRename)
-                                                    .putStringSet("collection_\$newName", members)
+                                                    .putStringSet("collection_" + newName, members)
                                                     .apply()
                                                 persistAssetCollections(assetCollections.map {
                                                     if (it == collectionToRename) newName else it
