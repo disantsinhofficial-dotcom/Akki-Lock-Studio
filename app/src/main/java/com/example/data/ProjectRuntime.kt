@@ -132,6 +132,47 @@ object ProjectRuntime {
     fun evaluateFormula(expression: String, globals: Map<String, Double>): Double? =
         runCatching { FormulaParser(expression, globals).parse().also { require(it.isFinite()) } }.getOrNull()
 
+    /** Resolves {{numeric expression}} and ${globalName} tokens without executing arbitrary code. */
+    fun resolveDynamicText(template: String, formula: String, globals: Map<String, Double>): String {
+        if (formula.isNotBlank()) {
+            val value = evaluateFormula(formula, globals) ?: return template
+            return if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+        }
+        val expressionPattern = Regex("\\{\\{([^{}]+)}}")
+        val withExpressions = expressionPattern.replace(template) { match ->
+            val value = evaluateFormula(match.groupValues[1], globals)
+            value?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
+                ?: match.value
+        }
+        val globalPattern = Regex("\\$\\{([A-Za-z_][A-Za-z0-9_]*)}")
+        return globalPattern.replace(withExpressions) { match ->
+            val value = globals[match.groupValues[1]] ?: return@replace match.value
+            if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+        }
+    }
+
+    /** Evaluates ordered color rules. Invalid/unmatched rules return null to preserve the base color. */
+    fun evaluateColorRules(rules: String, globals: Map<String, Double>): String? {
+        if (rules.isBlank()) return null
+        val entries = rules.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        var fallback: String? = null
+        for (entry in entries) {
+            val separator = entry.indexOf("=>")
+            if (separator <= 0) return null
+            val condition = entry.substring(0, separator).trim()
+            val color = entry.substring(separator + 2).trim()
+            if (!color.matches(Regex("#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"))) return null
+            if (condition.equals("default", ignoreCase = true)) {
+                fallback = color
+            } else if (evaluateCondition(condition, globals) == true) {
+                return color
+            } else if (evaluateCondition(condition, globals) == null) {
+                return null
+            }
+        }
+        return fallback
+    }
+
     /** Resolves formula-backed globals and rejects cyclic dependencies. */
     fun resolveGlobals(globals: Map<String, Pair<String, String>>): Map<String, Double> {
         val resolved = linkedMapOf<String, Double>()
