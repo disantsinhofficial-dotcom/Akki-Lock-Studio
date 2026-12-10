@@ -517,7 +517,7 @@ class AkkiWallpaperService : WallpaperService() {
                     LayerStyleRenderer.drawStyledText(canvas, glyph, animatedBounds.centerX(), animatedBounds.centerY() + paint.textSize * 0.35f, paint, layer)
                     paint.textAlign = Paint.Align.LEFT
                 }
-                "IMAGE" -> drawStaticImage(canvas, layer.optString("assetPath", ""), animatedBounds)
+                "IMAGE" -> drawStaticImage(canvas, layer.optString("assetPath", ""), animatedBounds, layer)
                 "GROUP_OVERLAP", "GROUP_STACK" -> {
                     // Group container layers are layout metadata; child layers remain separate
                     // entries and are rendered in their normal z-order.
@@ -636,14 +636,47 @@ class AkkiWallpaperService : WallpaperService() {
             canvas.restoreToCount(save)
         }
 
-        private fun drawStaticImage(canvas: Canvas, source: String, bounds: RectF) {
+        private fun drawStaticImage(canvas: Canvas, source: String, bounds: RectF, layer: JSONObject) {
             if (source.isBlank()) return
             val bitmap = staticBitmaps[source] ?: run {
                 val decoded = openAsset(source)?.use { BitmapFactory.decodeStream(it) } ?: return
                 staticBitmaps[source] = decoded
                 decoded
             }
+            val radius = layer.optDouble("cornerRadius", 0.0).toFloat()
+                .coerceIn(0f, minOf(bounds.width(), bounds.height()) / 2f)
+            val save = canvas.save()
+            if (radius > 0f) {
+                val path = android.graphics.Path().apply {
+                    addRoundRect(bounds, radius, radius, android.graphics.Path.Direction.CW)
+                }
+                canvas.clipPath(path)
+            }
             canvas.drawBitmap(bitmap, null, bounds, paint)
+            canvas.restoreToCount(save)
+
+            val borderWidth = layer.optDouble("borderWidth", 0.0).toFloat().coerceIn(0f, 100f)
+            val borderColor = runCatching {
+                android.graphics.Color.parseColor(layer.optString("borderColor", ""))
+            }.getOrNull()
+            if (borderWidth > 0f && borderColor != null && borderColor != android.graphics.Color.TRANSPARENT) {
+                val previousStyle = paint.style
+                val previousColor = paint.color
+                val previousStroke = paint.strokeWidth
+                val previousShader = paint.shader
+                paint.shader = null
+                paint.style = Paint.Style.STROKE
+                paint.color = borderColor
+                paint.strokeWidth = borderWidth
+                val inset = borderWidth / 2f
+                val borderBounds = RectF(bounds).apply { inset(inset, inset) }
+                if (radius > 0f) canvas.drawRoundRect(borderBounds, (radius - inset).coerceAtLeast(0f), (radius - inset).coerceAtLeast(0f), paint)
+                else canvas.drawRect(borderBounds, paint)
+                paint.style = previousStyle
+                paint.color = previousColor
+                paint.strokeWidth = previousStroke
+                paint.shader = previousShader
+            }
         }
 
         override fun onTouchEvent(event: MotionEvent) {
