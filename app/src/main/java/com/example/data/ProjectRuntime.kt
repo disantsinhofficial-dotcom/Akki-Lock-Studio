@@ -4,6 +4,10 @@ import kotlin.math.pow
 
 /** Small deterministic runtime for project globals, numeric formulas and keyframe tracks. */
 object ProjectRuntime {
+    /** Converts elapsed wall-clock time into GIF timeline time at a bounded playback rate. */
+    fun gifFrameTimeMs(elapsedMs: Long, playbackSpeed: Float): Long =
+        (elapsedMs.coerceAtLeast(0L).toDouble() * playbackSpeed.coerceIn(0.25f, 3f).toDouble()).toLong()
+
     /** Evaluates a boolean expression with comparisons, NOT, AND and OR. Returns null for invalid input. */
     fun evaluateCondition(expression: String, globals: Map<String, Double>): Boolean? =
         runCatching { conditionValue(expression.trim(), globals) }.getOrNull()
