@@ -319,6 +319,10 @@ fun EditorScreen(
     var activeAssetCollection by remember { mutableStateOf("All assets") }
     var showCreateAssetCollection by remember { mutableStateOf(false) }
     var assetCollectionName by remember { mutableStateOf("") }
+    var showManageAssetCollections by remember { mutableStateOf(false) }
+    var renameAssetCollection by remember { mutableStateOf<String?>(null) }
+    var renameAssetCollectionName by remember { mutableStateOf("") }
+    var deleteAssetCollection by remember { mutableStateOf<String?>(null) }
     var showMoveAssetCollectionMenu by remember { mutableStateOf(false) }
     fun collectionMembers(name: String): Set<String> =
         assetLibraryPrefs.getStringSet("collection_${name}", emptySet())?.toSet() ?: emptySet()
@@ -817,6 +821,10 @@ fun EditorScreen(
                                     Icon(Icons.Default.CreateNewFolder, null)
                                     Text("New collection", fontSize = 10.sp)
                                 }
+                                TextButton(enabled = assetCollections.isNotEmpty(), onClick = { showManageAssetCollections = true }) {
+                                    Icon(Icons.Default.Settings, null)
+                                    Text("Manage", fontSize = 10.sp)
+                                }
                                 if (selectedAssetPaths.isNotEmpty()) {
                                     TextButton(onClick = {
                                         selectedAssetsExportPicker.launch("akki-selected-assets.zip")
@@ -863,6 +871,88 @@ fun EditorScreen(
                                         }) { Text("Create") }
                                     },
                                     dismissButton = { TextButton(onClick = { showCreateAssetCollection = false }) { Text("Cancel") } }
+                                )
+                            }
+                            if (showManageAssetCollections) {
+                                AlertDialog(
+                                    onDismissRequest = { showManageAssetCollections = false },
+                                    title = { Text("Manage collections") },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            assetCollections.forEach { collection ->
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(collection, modifier = Modifier.weight(1f), maxLines = 1)
+                                                    TextButton(onClick = {
+                                                        renameAssetCollection = collection
+                                                        renameAssetCollectionName = collection
+                                                    }) { Text("Rename") }
+                                                    TextButton(onClick = {
+                                                        deleteAssetCollection = collection
+                                                        showManageAssetCollections = false
+                                                    }) { Text("Delete", color = Color(0xFFFF8A80)) }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = { showManageAssetCollections = false }) { Text("Done") }
+                                    }
+                                )
+                            }
+                            val collectionToRename = renameAssetCollection
+                            if (collectionToRename != null) {
+                                AlertDialog(
+                                    onDismissRequest = { renameAssetCollection = null },
+                                    title = { Text("Rename collection") },
+                                    text = {
+                                        OutlinedTextField(
+                                            value = renameAssetCollectionName,
+                                            onValueChange = { renameAssetCollectionName = it },
+                                            label = { Text("Collection name") },
+                                            singleLine = true
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            val newName = renameAssetCollectionName.trim()
+                                            if (newName.isNotBlank() && newName != "All assets" &&
+                                                (newName == collectionToRename || newName !in assetCollections)
+                                            ) {
+                                                val members = collectionMembers(collectionToRename)
+                                                assetLibraryPrefs.edit()
+                                                    .remove("collection_\$collectionToRename")
+                                                    .putStringSet("collection_\$newName", members)
+                                                    .apply()
+                                                persistAssetCollections(assetCollections.map {
+                                                    if (it == collectionToRename) newName else it
+                                                })
+                                                if (activeAssetCollection == collectionToRename) activeAssetCollection = newName
+                                            }
+                                            renameAssetCollection = null
+                                        }) { Text("Save") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { renameAssetCollection = null }) { Text("Cancel") }
+                                    }
+                                )
+                            }
+                            val collectionToDelete = deleteAssetCollection
+                            if (collectionToDelete != null) {
+                                AlertDialog(
+                                    onDismissRequest = { deleteAssetCollection = null },
+                                    title = { Text("Delete collection?") },
+                                    text = { Text("Assets will remain in your library. Only the collection and its grouping will be removed.") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            assetLibraryPrefs.edit().remove("collection_\$collectionToDelete").apply()
+                                            persistAssetCollections(assetCollections - collectionToDelete)
+                                            if (activeAssetCollection == collectionToDelete) activeAssetCollection = "All assets"
+                                            deleteAssetCollection = null
+                                        }) { Text("Delete", color = Color(0xFFFF8A80)) }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { deleteAssetCollection = null }) { Text("Cancel") }
+                                    }
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
