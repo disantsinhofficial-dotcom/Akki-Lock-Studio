@@ -619,12 +619,14 @@ class AkkiWallpaperService : WallpaperService() {
             val delay = layer?.optLong("animationDelay", 0L)?.coerceAtLeast(0L) ?: 0L
             val now = android.os.SystemClock.uptimeMillis()
             val triggerStart = layer?.let { triggerStartTime(it, now) } ?: now
-            val elapsed = (now - triggerStart - delay).coerceAtLeast(0L).toInt()
+            val elapsed = (now - triggerStart - delay).coerceAtLeast(0L)
+            val playbackSpeed = layer?.optDouble("gifPlaybackSpeed", 1.0)?.toFloat() ?: 1f
+            val scaledElapsed = ProjectRuntime.gifFrameTimeMs(elapsed, playbackSpeed)
             val triggerMode = layer?.let { AnimationTriggerEngine.parse(it.optString("animationTrigger", "ALWAYS")) }
             val shouldLoop = (layer?.optBoolean("animationLoop", true) ?: true) || triggerMode == AnimationTriggerEngine.Mode.LOOP
             val repeatCount = layer?.optInt("animationRepeatCount", 0)?.coerceAtLeast(0) ?: 0
             val autoReverse = layer?.optBoolean("animationAutoReverse", false) ?: false
-            val timeline = ProjectRuntime.animationTimeMs(elapsed.toLong(), duration.toLong(), shouldLoop, repeatCount, autoReverse)
+            val timeline = ProjectRuntime.animationTimeMs(scaledElapsed, duration.toLong(), shouldLoop, repeatCount, autoReverse)
             movie.setTime(timeline.toInt().coerceIn(0, duration))
             val save = canvas.save()
             canvas.clipRect(bounds)
