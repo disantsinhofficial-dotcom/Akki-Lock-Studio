@@ -176,6 +176,12 @@ class ProjectRuntimeTest {
         assertEquals(35.0, resolved["remaining"]!!, 0.0001)
     }
     @Test
+    fun gifPlaybackSpeedIsPersistedInLayerModel() {
+        val layer = LayerModel(id = "gif-speed", name = "GIF", type = LayerType.GIF, gifPlaybackSpeed = 2.25f)
+        assertEquals(2.25f, layer.gifPlaybackSpeed)
+    }
+
+    @Test
     fun gifPlaybackTimingHonorsSpeedAndBounds() {
         assertEquals(2000L, ProjectRuntime.gifFrameTimeMs(1000L, 2f))
         assertEquals(500L, ProjectRuntime.gifFrameTimeMs(1000L, 0.5f))
