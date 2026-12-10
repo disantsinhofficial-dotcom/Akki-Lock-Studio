@@ -840,8 +840,15 @@ fun EditorScreen(
                                         DropdownMenu(expanded = showMoveAssetCollectionMenu, onDismissRequest = { showMoveAssetCollectionMenu = false }) {
                                             assetCollections.forEach { collection ->
                                                 DropdownMenuItem(text = { Text(collection) }, onClick = {
+                                                    val editor = assetLibraryPrefs.edit()
+                                                    assetCollections.forEach { existingCollection ->
+                                                        if (existingCollection != collection) {
+                                                            val remaining = collectionMembers(existingCollection) - selectedAssetPaths
+                                                            editor.putStringSet("collection_${existingCollection}", remaining)
+                                                        }
+                                                    }
                                                     val updated = collectionMembers(collection) + selectedAssetPaths
-                                                    assetLibraryPrefs.edit().putStringSet("collection_${collection}", updated).apply()
+                                                    editor.putStringSet("collection_${collection}", updated).apply()
                                                     selectedAssetPaths = emptySet()
                                                     showMoveAssetCollectionMenu = false
                                                     assetRefresh++
