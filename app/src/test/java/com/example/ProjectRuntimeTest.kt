@@ -154,7 +154,7 @@ class ProjectRuntimeTest {
     fun resolvesFormulaTextAndTemplateTokens() {
         val globals = mapOf("battery" to 65.0, "hour" to 9.0)
         assertEquals("75", ProjectRuntime.resolveDynamicText("Battery", "battery + 10", globals))
-        assertEquals("Battery 65% at 9", ProjectRuntime.resolveDynamicText("Battery ${battery}% at ${hour}", "", globals))
+        assertEquals("Battery 65% at 9", ProjectRuntime.resolveDynamicText("Battery \${battery}% at \${hour}", "", globals))
         assertEquals("Next: 70", ProjectRuntime.resolveDynamicText("Next: {{battery + 5}}", "", globals))
         assertEquals("Battery {{missing}}", ProjectRuntime.resolveDynamicText("Battery {{missing}}", "", globals))
     }
