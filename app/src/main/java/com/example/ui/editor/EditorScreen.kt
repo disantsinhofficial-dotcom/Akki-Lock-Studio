@@ -45,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1659,6 +1661,48 @@ fun EditorScreen(
                 ) {
                     Text("${previewSummary.layerCount} layers · footprint ${previewSummary.canvasFootprint.first.toInt()} × ${previewSummary.canvasFootprint.second.toInt()}",
                         color = Color.LightGray, fontSize = 11.sp)
+                    // Scaled miniature preview using the component's saved layer geometry.
+                    Canvas(
+                        modifier = Modifier.fillMaxWidth().height(210.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF171923))
+                    ) {
+                        val footprintW = previewSummary.canvasFootprint.first.coerceAtLeast(1f)
+                        val footprintH = previewSummary.canvasFootprint.second.coerceAtLeast(1f)
+                        val scale = minOf(size.width / footprintW, size.height / footprintH)
+                        val offsetX = (size.width - footprintW * scale) / 2f
+                        val offsetY = (size.height - footprintH * scale) / 2f
+                        previewComponent.layers.forEach { layer ->
+                            val left = offsetX + layer.x * scale
+                            val top = offsetY + layer.y * scale
+                            val w = (layer.width * scale).coerceAtLeast(1f)
+                            val h = (layer.height * scale).coerceAtLeast(1f)
+                            val tint = runCatching { Color(android.graphics.Color.parseColor(layer.colorHex)) }
+                                .getOrDefault(Color.LightGray).copy(alpha = layer.alpha.coerceIn(0f, 1f))
+                            rotate(layer.rotation, androidx.compose.ui.geometry.Offset(left + w / 2f, top + h / 2f)) {
+                                when (layer.type) {
+                                    LayerType.SHAPE_CIRCLE -> drawCircle(tint, radius = minOf(w, h) / 2f,
+                                        center = androidx.compose.ui.geometry.Offset(left + w / 2f, top + h / 2f))
+                                    LayerType.SHAPE_RECT -> drawRoundRect(tint,
+                                        topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                                        size = androidx.compose.ui.geometry.Size(w, h),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((layer.cornerRadius * scale).coerceAtLeast(0f)))
+                                    LayerType.TEXT, LayerType.MORPHING_TEXT -> drawContext.canvas.nativeCanvas.apply {
+                                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                            color = tint.toArgb()
+                                            textSize = (layer.fontSize * scale).coerceIn(5f, 42f)
+                                            typeface = android.graphics.Typeface.create(layer.fontName, android.graphics.Typeface.NORMAL)
+                                        }
+                                        drawText(layer.textContent.take(28), left, top + paint.textSize, paint)
+                                    }
+                                    else -> drawRoundRect(tint.copy(alpha = 0.28f),
+                                        topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                                        size = androidx.compose.ui.geometry.Size(w, h),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
+                                }
+                            }
+                        }
+                    }
                     previewSummary.textSamples.forEach { sample ->
                         Text(sample, color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
