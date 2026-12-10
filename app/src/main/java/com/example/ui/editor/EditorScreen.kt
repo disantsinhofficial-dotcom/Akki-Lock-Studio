@@ -2190,6 +2190,11 @@ fun EditorScreen(
                     OutlinedTextField(value = selected.seriesSource, onValueChange = { onUpdateLayer(selected.copy(seriesSource = it.uppercase())) }, label = { Text("Source: DATE / TIME / BATTERY") })
                     OutlinedTextField(value = selected.seriesFormat, onValueChange = { onUpdateLayer(selected.copy(seriesFormat = it)) }, label = { Text("Date/time format (e.g. HH:mm)") })
                 }
+                if (selected.type == LayerType.WEATHER) {
+                    OutlinedTextField(value = selected.weatherLatitude.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(weatherLatitude = v.coerceIn(-90f, 90f))) } }, label = { Text("Latitude (-90 to 90)") })
+                    OutlinedTextField(value = selected.weatherLongitude.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(weatherLongitude = v.coerceIn(-180f, 180f))) } }, label = { Text("Longitude (-180 to 180)") })
+                    Text("Enter coordinates for the location whose weather you want to display.", color = Color.LightGray, fontSize = 12.sp)
+                }
                 if (selected.type == LayerType.COMPONENT) {
                     OutlinedTextField(value = selected.componentKind, onValueChange = { onUpdateLayer(selected.copy(componentKind = it.uppercase())) }, label = { Text("Component: BATTERY / CLOCK / MUSIC") })
                 }
