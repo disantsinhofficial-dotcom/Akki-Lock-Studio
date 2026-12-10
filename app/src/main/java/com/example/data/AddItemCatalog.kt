@@ -35,6 +35,7 @@ object AddItemCatalog {
         AddItemDefinition("Clock Component", "Live digital clock component", LayerType.COMPONENT, componentKind = "CLOCK"),
         AddItemDefinition("Battery Component", "Live battery level component", LayerType.COMPONENT, componentKind = "BATTERY"),
         AddItemDefinition("Music Component", "Live music playback status component", LayerType.COMPONENT, componentKind = "MUSIC"),
+        AddItemDefinition("Weather", "Current temperature and weather condition (set coordinates in properties)", LayerType.WEATHER, width = 220f, height = 72f),
         AddItemDefinition("Text", "Editable text layer", LayerType.TEXT, textContent = "Edit text"),
         AddItemDefinition("Rectangle", "Rectangle shape with styling controls", LayerType.SHAPE_RECT, width = 200f, height = 100f),
         AddItemDefinition("Circle", "Circular shape with styling controls", LayerType.SHAPE_CIRCLE, width = 100f, height = 100f),
