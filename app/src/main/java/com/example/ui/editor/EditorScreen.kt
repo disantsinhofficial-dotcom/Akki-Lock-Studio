@@ -731,7 +731,7 @@ fun EditorScreen(
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                                         }
-                                        LayerType.IMAGE -> AsyncImage(model = File(layer.assetPath), contentDescription = layer.name, modifier = Modifier.fillMaxSize())
+                                        LayerType.IMAGE -> AsyncImage(model = File(layer.assetPath), contentDescription = layer.name, contentScale = when (layer.imageContentMode) { "FIT_CENTER" -> androidx.compose.ui.layout.ContentScale.Fit; "CENTER_CROP" -> androidx.compose.ui.layout.ContentScale.Crop; else -> androidx.compose.ui.layout.ContentScale.FillBounds }, modifier = Modifier.fillMaxSize())
                                         LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(factory = { GifPreviewView(it, layer.assetPath).apply { setPlaybackSpeed(layer.gifPlaybackSpeed) } }, update = { it.setSource(layer.assetPath); it.setPlaybackSpeed(layer.gifPlaybackSpeed) }, modifier = Modifier.fillMaxSize())
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
@@ -1157,6 +1157,18 @@ fun EditorScreen(
                                             FilterChip(selected = selected.textAlign.equals(alignment, true), onClick = { onUpdateLayer(selected.copy(textAlign = alignment)) }, label = { Text(alignment, fontSize = 8.sp) })
                                         }
                                         FilterChip(selected = selected.fontStyle.contains("ITALIC"), onClick = { onUpdateLayer(selected.copy(fontStyle = if (selected.fontStyle.contains("ITALIC")) "NORMAL" else "ITALIC")) }, label = { Text("Italic", fontSize = 8.sp) })
+                                    }
+                                }
+                                if (selected.type == LayerType.IMAGE) {
+                                    Text("IMAGE FIT", color = Color(0xFFE6E6E6), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf("STRETCH", "FIT_CENTER", "CENTER_CROP").forEach { mode ->
+                                            FilterChip(
+                                                selected = selected.imageContentMode == mode,
+                                                onClick = { onUpdateLayer(selected.copy(imageContentMode = mode)) },
+                                                label = { Text(when (mode) { "FIT_CENTER" -> "Fit"; "CENTER_CROP" -> "Crop"; else -> "Stretch" }, fontSize = 9.sp) }
+                                            )
+                                        }
                                     }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
