@@ -317,9 +317,11 @@ class AkkiWallpaperService : WallpaperService() {
                     canvas.translate(dx, dy)
                     canvas.scale(designScale, designScale)
                     val stackLayout = stackPositions(layers)
+                    val formulaGlobals = projectGlobals(layers)
                     for (i in 0 until layers.length()) {
                         val layer = layers.optJSONObject(i) ?: continue
                         if (layer.optBoolean("isHidden", false)) continue
+                        if (!ProjectRuntime.isVisible(layer.optString("visibilityFormula", ""), formulaGlobals)) continue
                         val position = stackLayout[layer.optString("id")]
                         if (position != null) {
                             val positionedLayer = org.json.JSONObject(layer.toString())
