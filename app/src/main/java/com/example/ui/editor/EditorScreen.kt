@@ -2308,17 +2308,23 @@ private fun layerColor(hex: String): Color = try { Color(android.graphics.Color.
 private class GifPreviewView(context: Context, private var source: String) : View(context) {
     private var movie: Movie? = decode(source)
     private var startedAt = android.os.SystemClock.uptimeMillis()
+    private var playbackSpeed = 1f
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
 
     fun setSource(path: String) {
         if (path != source) { source = path; movie = decode(path); startedAt = android.os.SystemClock.uptimeMillis(); invalidate() }
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        val bounded = speed.coerceIn(0.25f, 3f)
+        if (bounded != playbackSpeed) { playbackSpeed = bounded; invalidate() }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val current = movie ?: return
         val duration = current.duration().takeIf { it > 0 } ?: 1000
-        current.setTime(((android.os.SystemClock.uptimeMillis() - startedAt) % duration).toInt())
+        current.setTime((((android.os.SystemClock.uptimeMillis() - startedAt) * playbackSpeed).toLong() % duration).toInt())
         val save = canvas.save()
         val scale = minOf(width.toFloat() / current.width().coerceAtLeast(1), height.toFloat() / current.height().coerceAtLeast(1))
         canvas.translate((width - current.width() * scale) / 2f, (height - current.height() * scale) / 2f)
