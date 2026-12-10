@@ -636,7 +636,7 @@ class AkkiWallpaperService : WallpaperService() {
             canvas.restoreToCount(save)
         }
 
-        private fun drawStaticImage(canvas: Canvas, source: String, bounds: RectF, layer: JSONObject) {
+        private fun drawStaticImage(canvas: Canvas, source: String, bounds: RectF, layer: org.json.JSONObject = org.json.JSONObject()) {
             if (source.isBlank()) return
             val bitmap = staticBitmaps[source] ?: run {
                 val decoded = openAsset(source)?.use { BitmapFactory.decodeStream(it) } ?: return
