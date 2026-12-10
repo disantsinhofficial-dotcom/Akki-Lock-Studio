@@ -628,12 +628,44 @@ class AkkiWallpaperService : WallpaperService() {
             val autoReverse = layer?.optBoolean("animationAutoReverse", false) ?: false
             val timeline = ProjectRuntime.animationTimeMs(scaledElapsed, duration.toLong(), shouldLoop, repeatCount, autoReverse)
             movie.setTime(timeline.toInt().coerceIn(0, duration))
+            val radius = layer?.optDouble("cornerRadius", 0.0)?.toFloat()?.coerceIn(0f, minOf(bounds.width(), bounds.height()) / 2f) ?: 0f
             val save = canvas.save()
-            canvas.clipRect(bounds)
+            if (radius > 0f) {
+                val path = android.graphics.Path().apply {
+                    addRoundRect(bounds, radius, radius, android.graphics.Path.Direction.CW)
+                }
+                canvas.clipPath(path)
+            } else {
+                canvas.clipRect(bounds)
+            }
             canvas.translate(bounds.left, bounds.top)
             canvas.scale(bounds.width() / movie.width().coerceAtLeast(1), bounds.height() / movie.height().coerceAtLeast(1))
             movie.draw(canvas, 0f, 0f, paint)
             canvas.restoreToCount(save)
+
+            val borderWidth = layer?.optDouble("borderWidth", 0.0)?.toFloat()?.coerceIn(0f, 100f) ?: 0f
+            val borderColor = layer?.optString("borderColor", "")?.let { value ->
+                runCatching { android.graphics.Color.parseColor(value) }.getOrNull()
+            }
+            if (borderWidth > 0f && borderColor != null && borderColor != android.graphics.Color.TRANSPARENT) {
+                val previousStyle = paint.style
+                val previousColor = paint.color
+                val previousStroke = paint.strokeWidth
+                val previousShader = paint.shader
+                paint.shader = null
+                paint.style = Paint.Style.STROKE
+                paint.color = borderColor
+                paint.strokeWidth = borderWidth
+                val inset = borderWidth / 2f
+                val borderBounds = RectF(bounds).apply { inset(inset, inset) }
+                val adjustedRadius = (radius - inset).coerceAtLeast(0f)
+                if (adjustedRadius > 0f) canvas.drawRoundRect(borderBounds, adjustedRadius, adjustedRadius, paint)
+                else canvas.drawRect(borderBounds, paint)
+                paint.style = previousStyle
+                paint.color = previousColor
+                paint.strokeWidth = previousStroke
+                paint.shader = previousShader
+            }
         }
 
         private fun drawStaticImage(canvas: Canvas, source: String, bounds: RectF, layer: org.json.JSONObject = org.json.JSONObject()) {
