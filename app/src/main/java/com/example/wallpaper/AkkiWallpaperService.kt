@@ -40,6 +40,7 @@ class AkkiWallpaperService : WallpaperService() {
         private var surfaceReady = false
         private var startedAt = 0L
         private val triggerStartTimes = HashMap<String, Long>()
+        private var activeFormulaGlobals: Map<String, Double> = emptyMap()
         private val unlockReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == Intent.ACTION_USER_PRESENT) {
