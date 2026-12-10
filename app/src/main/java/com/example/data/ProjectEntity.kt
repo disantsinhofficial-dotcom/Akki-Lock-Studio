@@ -117,6 +117,9 @@ data class LayerModel(
     val morphingFlip: Boolean = false,
     val seriesSource: String = "DATE",
     val seriesFormat: String = "dd MMM yyyy",
+    /** Manual coordinates for weather lookup; avoids requiring device location permission. */
+    val weatherLatitude: Float = 0f,
+    val weatherLongitude: Float = 0f,
     val componentKind: String = "BATTERY"
 )
 
