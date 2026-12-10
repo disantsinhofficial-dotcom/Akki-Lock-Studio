@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -150,6 +151,12 @@ fun EditorScreen(
     var componentName by remember { mutableStateOf("") }
     var renameComponentIndex by remember { mutableIntStateOf(-1) }
     var renameComponentName by remember { mutableStateOf("") }
+    var previewComponentIndex by remember { mutableIntStateOf(-1) }
+    var draftComponentText by remember { mutableStateOf("") }
+    var draftComponentColor by remember { mutableStateOf("") }
+    var draftComponentFontSize by remember { mutableStateOf("") }
+    var draftComponentWidth by remember { mutableStateOf("") }
+    var draftComponentHeight by remember { mutableStateOf("") }
     var assetRefresh by remember { mutableIntStateOf(0) }
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
@@ -1595,6 +1602,15 @@ fun EditorScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     TextButton(onClick = {
+                                        previewComponentIndex = index
+                                        val textLayer = component.layers.firstOrNull { it.type == LayerType.TEXT || it.type == LayerType.MORPHING_TEXT }
+                                        draftComponentText = textLayer?.textContent.orEmpty()
+                                        draftComponentColor = component.layers.firstOrNull()?.colorHex.orEmpty()
+                                        draftComponentFontSize = textLayer?.fontSize?.toString().orEmpty()
+                                        draftComponentWidth = textLayer?.width?.toString().orEmpty()
+                                        draftComponentHeight = textLayer?.height?.toString().orEmpty()
+                                    }) { Text("Preview / Edit", fontSize = 10.sp) }
+                                    TextButton(onClick = {
                                         runCatching {
                                             val clones = component.instantiate(layers)
                                             onReplaceLayers(layers + clones)
@@ -1628,6 +1644,70 @@ fun EditorScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { showComponentsDialog = false }) { Text("Done") } }
+        )
+    }
+    if (previewComponentIndex in savedComponents.indices) {
+        val previewComponent = savedComponents[previewComponentIndex]
+        val previewSummary = com.example.data.ComponentPreviewSummary.from(previewComponent)
+        AlertDialog(
+            onDismissRequest = { previewComponentIndex = -1 },
+            title = { Text("Preview · ${previewComponent.name}") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("${previewSummary.layerCount} layers · footprint ${previewSummary.canvasFootprint.first.toInt()} × ${previewSummary.canvasFootprint.second.toInt()}",
+                        color = Color.LightGray, fontSize = 11.sp)
+                    previewSummary.textSamples.forEach { sample ->
+                        Text(sample, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        previewSummary.colorSamples.forEach { hex ->
+                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(5.dp))
+                                .background(runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Gray)))
+                        }
+                    }
+                    if (previewComponent.layers.any { it.type == LayerType.TEXT || it.type == LayerType.MORPHING_TEXT }) {
+                        OutlinedTextField(value = draftComponentText, onValueChange = { draftComponentText = it },
+                            label = { Text("Text content") }, singleLine = false)
+                        OutlinedTextField(value = draftComponentFontSize, onValueChange = { draftComponentFontSize = it },
+                            label = { Text("Font size") }, singleLine = true)
+                        OutlinedTextField(value = draftComponentWidth, onValueChange = { draftComponentWidth = it },
+                            label = { Text("Text width") }, singleLine = true)
+                        OutlinedTextField(value = draftComponentHeight, onValueChange = { draftComponentHeight = it },
+                            label = { Text("Text height") }, singleLine = true)
+                    }
+                    OutlinedTextField(value = draftComponentColor, onValueChange = { draftComponentColor = it },
+                        label = { Text("Layer color (#AARRGGBB)") }, singleLine = true)
+                    Text("Edits apply to the new copy only. Your saved component stays unchanged.",
+                        color = Color.LightGray, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val overrides = com.example.data.ComponentDraftOverrides(
+                            textContent = draftComponentText.takeIf { previewComponent.layers.any { layer -> layer.type == LayerType.TEXT || layer.type == LayerType.MORPHING_TEXT } },
+                            colorHex = draftComponentColor.takeIf { it.isNotBlank() },
+                            fontSize = draftComponentFontSize.toFloatOrNull(),
+                            width = draftComponentWidth.toFloatOrNull(),
+                            height = draftComponentHeight.toFloatOrNull()
+                        )
+                        val editedComponent = overrides.applyTo(previewComponent)
+                        val clones = editedComponent.instantiate(layers)
+                        onReplaceLayers(layers + clones)
+                        groupSelection = clones.map { it.id }.toSet()
+                        selectedId = clones.lastOrNull()?.id
+                        previewComponentIndex = -1
+                        showComponentsDialog = false
+                        android.widget.Toast.makeText(context, "Edited component added", android.widget.Toast.LENGTH_SHORT).show()
+                    }.onFailure {
+                        android.widget.Toast.makeText(context, it.message ?: "Check the entered properties", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Add edited copy") }
+            },
+            dismissButton = { TextButton(onClick = { previewComponentIndex = -1 }) { Text("Cancel") } }
         )
     }
     if (renameComponentIndex in savedComponents.indices) {
