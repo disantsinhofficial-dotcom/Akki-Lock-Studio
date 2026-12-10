@@ -29,6 +29,10 @@ data class LayerModel(
     val alpha: Float = 1f,
     val colorHex: String = "#FFFFFFFF",
     val textContent: String = "Akki Studio",
+    /** Numeric expression rendered as text; blank uses textContent template. */
+    val textFormula: String = "",
+    /** Conditional color rules: condition => #RRGGBB; default => #RRGGBB. */
+    val colorFormula: String = "",
     val fontSize: Float = 24f,
     val fontName: String = "sans-serif",
     /** Stable ID of an imported project font; blank means use the system font family. */
