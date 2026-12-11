@@ -113,6 +113,7 @@ class AkkiWallpaperService : WallpaperService() {
                     hasAnimatedLayers() -> handler.postDelayed(this, FRAME_INTERVAL_MS)
                     hasPendingTimedTriggers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
                     hasClockLayers() || hasBatteryLayers() || hasWeatherLayers() -> handler.postDelayed(this, CLOCK_INTERVAL_MS)
+                    hasCalendarLayers() -> handler.postDelayed(this, CALENDAR_INTERVAL_MS)
                 }
             }
         }
@@ -291,6 +292,15 @@ class AkkiWallpaperService : WallpaperService() {
             return false
         }
 
+        private fun hasCalendarLayers(): Boolean {
+            val layers = projectLayers()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                if (!layer.optBoolean("isHidden", false) && layer.optString("type") == "CALENDAR") return true
+            }
+            return false
+        }
+
         private fun hasBatteryLayers(): Boolean {
             val layers = projectLayers()
             for (i in 0 until layers.length()) {
@@ -450,6 +460,40 @@ class AkkiWallpaperService : WallpaperService() {
                         )
                     }
                     paint.textAlign = Paint.Align.LEFT
+                }
+                "CALENDAR" -> {
+                    val days = layer.optInt("calendarDaysAhead", 30).coerceIn(1, 365)
+                    val limit = layer.optInt("calendarMaxEvents", 5).coerceIn(1, 20)
+                    val repository = CalendarEventRepository
+                    if (repository.hasReadPermission(this@AkkiWallpaperService)) {
+                        val events = repository.peek()
+                        repository.refreshAsync(this@AkkiWallpaperService, days, limit) {
+                            handler.post {
+                                if (visible && surfaceReady) {
+                                    handler.removeCallbacks(frame)
+                                    handler.post(frame)
+                                }
+                            }
+                        }
+                        paint.textSize = layer.optDouble("fontSize", 18.0).toFloat().coerceIn(10f, 48f)
+                        val lineHeight = (paint.textSize * 1.45f).coerceAtLeast(14f)
+                        val visibleEvents = events.take(limit)
+                        LayerStyleRenderer.drawStyledText(canvas, "Upcoming events", animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
+                        var baseline = animatedBounds.top + paint.textSize + lineHeight
+                        visibleEvents.forEach { event ->
+                            if (baseline <= animatedBounds.bottom) {
+                                val text = CalendarEventFormatter.line(event, includeTime = layer.optBoolean("calendarShowTime", true))
+                                LayerStyleRenderer.drawStyledText(canvas, text, animatedBounds.left, baseline, paint, layer)
+                                baseline += lineHeight
+                            }
+                        }
+                        if (visibleEvents.isEmpty()) {
+                            LayerStyleRenderer.drawStyledText(canvas, "No upcoming events", animatedBounds.left, baseline, paint, layer)
+                        }
+                    } else {
+                        paint.textSize = layer.optDouble("fontSize", 18.0).toFloat().coerceIn(10f, 48f)
+                        LayerStyleRenderer.drawStyledText(canvas, "Allow calendar access in editor", animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
+                    }
                 }
                 "WEATHER" -> {
                     val latitude = layer.optDouble("weatherLatitude", 0.0).toFloat()
@@ -803,6 +847,7 @@ class AkkiWallpaperService : WallpaperService() {
         private const val KEY_BACKGROUND_COLOR = "background_color"
         private const val FRAME_INTERVAL_MS = 33L
         private const val CLOCK_INTERVAL_MS = 1000L
+        private const val CALENDAR_INTERVAL_MS = 60_000L
         private const val DESIGN_WIDTH = 320f
         private const val DESIGN_HEIGHT = 640f
     }
