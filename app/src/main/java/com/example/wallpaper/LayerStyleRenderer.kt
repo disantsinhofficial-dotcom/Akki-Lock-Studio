@@ -255,6 +255,13 @@ internal object LayerStyleRenderer {
         textAnimationStaggerMs: Long = 35L
     ) {
         val originalAlign = paint.textAlign
+        val padding = layer.optDouble("padding", 0.0).toFloat().coerceIn(0f, 500f)
+        val contentBounds = RectF(bounds).apply {
+            val centerX = centerX()
+            val centerY = centerY()
+            inset(padding, padding)
+            if (isEmpty) set(centerX, centerY, centerX, centerY)
+        }
         val originalSize = paint.textSize
         val mode = overflowMode.uppercase()
         val limit = maxLines.coerceIn(0, 100)
@@ -268,14 +275,14 @@ internal object LayerStyleRenderer {
             value.split(Regex("\\s+")).forEach { word ->
                 if (word.isEmpty()) return@forEach
                 val candidate = if (line.isEmpty()) word else "$line $word"
-                if (line.isNotEmpty() && measure(candidate) > bounds.width()) {
+                if (line.isNotEmpty() && measure(candidate) > contentBounds.width()) {
                     result += line
                     line = word
                 } else line = candidate
-                if (measure(line) > bounds.width() && line.length > 1) {
+                if (measure(line) > contentBounds.width() && line.length > 1) {
                     var fragment = ""
                     line.forEach { ch ->
-                        if (fragment.isNotEmpty() && measure(fragment + ch) > bounds.width()) {
+                        if (fragment.isNotEmpty() && measure(fragment + ch) > contentBounds.width()) {
                             result += fragment
                             fragment = ch.toString()
                         } else fragment += ch
@@ -298,7 +305,7 @@ internal object LayerStyleRenderer {
                 val metrics = paint.fontMetrics
                 val height = (metrics.descent - metrics.ascent) * spacing * lines.size +
                     paragraphSpacingPx.coerceIn(0f, 200f) * lines.count { it.isBlank() }
-                if (lines.all { measure(it) <= bounds.width() } && height <= bounds.height()) break
+                if (lines.all { measure(it) <= contentBounds.width() } && height <= contentBounds.height()) break
                 paint.textSize = (paint.textSize - 1f).coerceAtLeast(floor)
             }
             lines = layoutLines()
@@ -309,9 +316,9 @@ internal object LayerStyleRenderer {
         val paragraphGap = paragraphSpacingPx.coerceIn(0f, 200f)
         val totalHeight = lineHeight * lines.size + paragraphGap * lines.count { it.isBlank() }
         val firstBaseline = when (verticalGravity.uppercase()) {
-            "TOP" -> bounds.top - metrics.ascent
-            "BOTTOM" -> bounds.bottom - totalHeight + lineHeight - metrics.ascent
-            else -> bounds.centerY() - totalHeight / 2f - metrics.ascent
+            "TOP" -> contentBounds.top - metrics.ascent
+            "BOTTOM" -> contentBounds.bottom - totalHeight + lineHeight - metrics.ascent
+            else -> contentBounds.centerY() - totalHeight / 2f - metrics.ascent
         }
         val animationMode = textAnimationMode.uppercase()
         val animationStyle = textAnimationStyle.uppercase()
@@ -320,17 +327,17 @@ internal object LayerStyleRenderer {
         )
         val animated = animationMode in setOf("CHARACTER", "WORD", "TYPEWRITER", "STAGGER")
         val save = canvas.save()
-        canvas.clipRect(bounds)
+        canvas.clipRect(contentBounds)
         var verticalOffset = 0f
         var sourceCharOffset = 0
         var cursorBaseline = firstBaseline
-        var cursorX = bounds.left
+        var cursorX = contentBounds.left
         lines.forEach { line ->
             val measured = measure(line)
             val x = when (originalAlign) {
-                Paint.Align.CENTER -> bounds.centerX() - measured / 2f
-                Paint.Align.RIGHT -> bounds.right - measured
-                else -> bounds.left
+                Paint.Align.CENTER -> contentBounds.centerX() - measured / 2f
+                Paint.Align.RIGHT -> contentBounds.right - measured
+                else -> contentBounds.left
             }
             paint.textAlign = Paint.Align.LEFT
             var cursor = x
