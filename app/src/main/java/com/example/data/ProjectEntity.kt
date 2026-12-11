@@ -128,7 +128,9 @@ data class LayerModel(
     val calendarDaysAhead: Int = 30,
     val calendarMaxEvents: Int = 5,
     val calendarShowTime: Boolean = true,
-    val componentKind: String = "BATTERY"
+    val componentKind: String = "BATTERY",
+    /** SVG path commands in the KLCK-compatible 100x100 shape viewport. */
+    val svgPathData: String = ""
 )
 
 data class AnimationKeyframe(
@@ -144,7 +146,7 @@ data class AnimationKeyframe(
 
 enum class LayerType {
     TEXT, SHAPE_RECT, SHAPE_CIRCLE, IMAGE, GIF, LOTTIE, CLOCK, WEATHER, CALENDAR, BATTERY, MUSIC,
-    PROGRESS, GROUP_OVERLAP, GROUP_STACK, ICON, MORPHING_TEXT, SERIES, COMPONENT
+    PROGRESS, GROUP_OVERLAP, GROUP_STACK, ICON, MORPHING_TEXT, SERIES, COMPONENT, SHAPE_PATH
 }
 
 enum class AnimationType {
