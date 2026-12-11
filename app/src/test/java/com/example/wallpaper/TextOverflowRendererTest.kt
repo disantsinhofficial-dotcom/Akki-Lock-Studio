@@ -39,6 +39,17 @@ class TextOverflowRendererTest {
     }
 
     @Test
+    fun configuredBlurIsAppliedAndZeroBlurClearsMaskFilter() {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val bounds = RectF(0f, 0f, 100f, 100f)
+        LayerStyleRenderer.preparePaint(paint, JSONObject().put("blurRadius", 8.0), bounds, android.graphics.Color.WHITE, 255)
+        assertTrue("Positive blur radius should install a mask filter", paint.maskFilter != null)
+
+        LayerStyleRenderer.preparePaint(paint, JSONObject().put("blurRadius", 0.0), bounds, android.graphics.Color.WHITE, 255)
+        assertEquals(null, paint.maskFilter)
+    }
+
+    @Test
     fun wrapModePlacesTextOnMultipleLinesAndRestoresPaintSize() {
         val (bitmap, paint) = render("WRAP")
         try {
