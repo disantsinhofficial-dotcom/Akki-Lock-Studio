@@ -1,9 +1,16 @@
 package com.example.wallpaper
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherDataRepositoryTest {
+    @Test
+    fun weatherDetailsIncludeWindSpeed() {
+        val snapshot = WeatherSnapshot(temperature = 24.0, apparentTemperature = 26.0, humidity = 60, windSpeed = 12.0, weatherCode = 2, isDay = true)
+        assertTrue(snapshot.details.contains("Wind 12 km/h"))
+    }
+
     @Test
     fun weatherCodesMapToReadableConditions() {
         assertEquals("Clear", WeatherSnapshot.conditionFor(0))
