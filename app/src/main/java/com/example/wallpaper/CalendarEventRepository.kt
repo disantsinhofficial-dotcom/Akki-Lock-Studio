@@ -26,10 +26,10 @@ object CalendarEventFormatter {
             .take(maxEvents.coerceIn(1, 20))
             .toList()
 
-    fun line(event: CalendarEvent, locale: Locale = Locale.getDefault(), includeTime: Boolean = true): String {
+    fun line(event: CalendarEvent, locale: Locale = Locale.getDefault(), includeTime: Boolean = true, nowMillis: Long = System.currentTimeMillis()): String {
         val start = Date(event.beginMillis)
         val today = Calendar.getInstance().apply {
-            timeInMillis = System.currentTimeMillis()
+            timeInMillis = nowMillis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
@@ -75,8 +75,13 @@ object CalendarEventRepository {
             lastAsyncRefreshAt = now
         }
         executor.execute {
-            read(context, daysAhead, maxEvents, forceRefresh = true)
-            onComplete()
+            try {
+                read(context, daysAhead, maxEvents, forceRefresh = true)
+            } finally {
+                // Always release the wallpaper refresh callback, even if a calendar
+                // provider throws unexpectedly.
+                runCatching(onComplete)
+            }
         }
     }
 
@@ -86,7 +91,13 @@ object CalendarEventRepository {
 
     @Synchronized
     fun read(context: Context, daysAhead: Int = 30, maxEvents: Int = 5, forceRefresh: Boolean = false): List<CalendarEvent> {
-        if (!hasReadPermission(context)) return emptyList()
+        if (!hasReadPermission(context)) {
+            cachedAt = 0L
+            cachedDaysAhead = -1
+            cachedMaxEvents = -1
+            cachedEvents = emptyList()
+            return emptyList()
+        }
         val days = daysAhead.coerceIn(1, 365)
         val limit = maxEvents.coerceIn(1, 20)
         val now = System.currentTimeMillis()
