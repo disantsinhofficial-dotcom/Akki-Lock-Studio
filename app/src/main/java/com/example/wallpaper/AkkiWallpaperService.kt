@@ -464,11 +464,11 @@ class AkkiWallpaperService : WallpaperService() {
                         }
                     }
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat().coerceIn(12f, 96f)
-                    val title = snapshot?.summary ?: if (latitude == 0f && longitude == 0f) "Set weather location" else "Loading weather…"
+                    val title = snapshot?.summaryFor(layer.optString("weatherTemperatureUnit", "C")) ?: if (latitude == 0f && longitude == 0f) "Set weather location" else "Loading weather…"
                     LayerStyleRenderer.drawStyledText(canvas, title, animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
                     if (snapshot != null && animatedBounds.height() > paint.textSize * 1.6f) {
                         paint.textSize = (paint.textSize * 0.55f).coerceAtLeast(10f)
-                        LayerStyleRenderer.drawStyledText(canvas, snapshot.details, animatedBounds.left, animatedBounds.top + paint.textSize * 2.2f, paint, layer)
+                        LayerStyleRenderer.drawStyledText(canvas, snapshot.detailsFor(layer.optString("weatherTemperatureUnit", "C"), layer.optString("weatherWindUnit", "KMH")), animatedBounds.left, animatedBounds.top + paint.textSize * 2.2f, paint, layer)
                     }
                 }
                 "SERIES" -> {
