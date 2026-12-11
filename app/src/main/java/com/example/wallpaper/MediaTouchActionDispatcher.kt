@@ -2,7 +2,6 @@ package com.example.wallpaper
 
 import android.content.Context
 import android.media.AudioManager
-import android.os.SystemClock
 import android.view.KeyEvent
 import java.util.Locale
 
@@ -22,13 +21,8 @@ internal object MediaTouchActionDispatcher {
         val keyCode = keyCodeFor(action) ?: return false
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return false
-        val downTime = SystemClock.uptimeMillis()
-        audioManager.dispatchMediaKeyEvent(
-            KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN, keyCode)
-        )
-        audioManager.dispatchMediaKeyEvent(
-            KeyEvent(downTime, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, keyCode)
-        )
+        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         return true
     }
 }
