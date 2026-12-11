@@ -124,6 +124,10 @@ data class LayerModel(
     val weatherTemperatureUnit: String = "C",
     /** Display wind speed as KMH or MPH; cached source values remain km/h. */
     val weatherWindUnit: String = "KMH",
+    /** Upcoming calendar range and visible event count. */
+    val calendarDaysAhead: Int = 30,
+    val calendarMaxEvents: Int = 5,
+    val calendarShowTime: Boolean = true,
     val componentKind: String = "BATTERY"
 )
 
@@ -139,7 +143,7 @@ data class AnimationKeyframe(
 )
 
 enum class LayerType {
-    TEXT, SHAPE_RECT, SHAPE_CIRCLE, IMAGE, GIF, LOTTIE, CLOCK, WEATHER, BATTERY, MUSIC,
+    TEXT, SHAPE_RECT, SHAPE_CIRCLE, IMAGE, GIF, LOTTIE, CLOCK, WEATHER, CALENDAR, BATTERY, MUSIC,
     PROGRESS, GROUP_OVERLAP, GROUP_STACK, ICON, MORPHING_TEXT, SERIES, COMPONENT
 }
 
