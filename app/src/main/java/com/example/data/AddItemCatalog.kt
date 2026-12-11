@@ -40,6 +40,7 @@ object AddItemCatalog {
         AddItemDefinition("Text", "Editable text layer", LayerType.TEXT, textContent = "Edit text"),
         AddItemDefinition("Rectangle", "Rectangle shape with styling controls", LayerType.SHAPE_RECT, width = 200f, height = 100f),
         AddItemDefinition("Circle", "Circular shape with styling controls", LayerType.SHAPE_CIRCLE, width = 100f, height = 100f),
+        AddItemDefinition("Path", "Custom SVG path shape (100 × 100 viewBox)", LayerType.SHAPE_PATH, width = 160f, height = 160f),
         AddItemDefinition("Image", "Static image asset", LayerType.IMAGE, width = 200f, height = 180f, requiresAssetPicker = true),
         AddItemDefinition("Icon", "Scalable vector icon layer", LayerType.ICON),
         AddItemDefinition("Progress", "Configurable progress layer", LayerType.PROGRESS),
