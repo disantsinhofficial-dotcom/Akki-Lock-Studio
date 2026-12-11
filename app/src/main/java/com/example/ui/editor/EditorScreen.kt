@@ -63,6 +63,9 @@ import com.example.data.SnapLayout
 import com.example.data.SnapGuides
 import com.example.data.LayerModel
 import com.example.data.LayerType
+import com.example.wallpaper.WeatherDataRepository
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -78,7 +81,9 @@ private fun WeatherLayerPreview(layer: LayerModel) {
     LaunchedEffect(layer.id, latitude, longitude) {
         snapshot = WeatherDataRepository.read(context, latitude, longitude)
         WeatherDataRepository.refresh(context, latitude, longitude) {
-            snapshot = WeatherDataRepository.read(context, latitude, longitude)
+            Handler(Looper.getMainLooper()).post {
+                snapshot = WeatherDataRepository.read(context, latitude, longitude)
+            }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
