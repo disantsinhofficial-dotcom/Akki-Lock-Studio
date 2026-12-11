@@ -25,15 +25,15 @@ object CalendarEventFormatter {
             .take(maxEvents.coerceIn(1, 20))
             .toList()
 
-    fun line(event: CalendarEvent, locale: Locale = Locale.getDefault()): String {
+    fun line(event: CalendarEvent, locale: Locale = Locale.getDefault(), includeTime: Boolean = true): String {
         val start = Date(event.beginMillis)
         val date = when {
             android.text.format.DateUtils.isToday(event.beginMillis) -> "Today"
             android.text.format.DateUtils.isToday(event.beginMillis - 24L * 60L * 60L * 1000L) -> "Tomorrow"
             else -> SimpleDateFormat("EEE, d MMM", locale).format(start)
         }
-        val time = if (event.allDay) "All day" else SimpleDateFormat("HH:mm", locale).format(start)
-        return date + " · " + time + "  " + event.title
+        val time = if (!includeTime) "" else if (event.allDay) " · All day" else " · " + SimpleDateFormat("HH:mm", locale).format(start)
+        return date + time + "  " + event.title
     }
 }
 
@@ -45,11 +45,17 @@ object CalendarEventRepository {
     private var cachedDaysAhead = -1
     private var cachedMaxEvents = -1
     private var cachedEvents: List<CalendarEvent> = emptyList()
+    private var lastAsyncRefreshAt = 0L
 
     @Synchronized
     fun peek(): List<CalendarEvent> = cachedEvents
 
     fun refreshAsync(context: Context, daysAhead: Int, maxEvents: Int, onComplete: () -> Unit) {
+        val now = System.currentTimeMillis()
+        synchronized(this) {
+            if (now - lastAsyncRefreshAt < CACHE_TTL_MS) return
+            lastAsyncRefreshAt = now
+        }
         executor.execute {
             read(context, daysAhead, maxEvents, forceRefresh = true)
             onComplete()
@@ -121,5 +127,6 @@ object CalendarEventRepository {
         cachedDaysAhead = -1
         cachedMaxEvents = -1
         cachedEvents = emptyList()
+        lastAsyncRefreshAt = 0L
     }
 }
