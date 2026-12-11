@@ -68,7 +68,36 @@ import android.os.Handler
 import android.os.Looper
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
+
+@Composable
+private fun CalendarLayerPreview(layer: LayerModel) {
+    val context = LocalContext.current
+    var events by remember(layer.id, layer.calendarDaysAhead, layer.calendarMaxEvents) {
+        mutableStateOf<List<com.example.wallpaper.CalendarEvent>>(emptyList())
+    }
+    var permissionGranted by remember { mutableStateOf(com.example.wallpaper.CalendarEventRepository.hasReadPermission(context)) }
+    LaunchedEffect(layer.id, layer.calendarDaysAhead, layer.calendarMaxEvents, permissionGranted) {
+        permissionGranted = com.example.wallpaper.CalendarEventRepository.hasReadPermission(context)
+        if (permissionGranted) {
+            events = withContext(Dispatchers.IO) {
+                com.example.wallpaper.CalendarEventRepository.read(context, layer.calendarDaysAhead, layer.calendarMaxEvents, forceRefresh = true)
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("Upcoming events", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        when {
+            !permissionGranted -> Text("Allow calendar access in layer settings", color = Color.LightGray, fontSize = 10.sp)
+            events.isEmpty() -> Text("No upcoming events", color = Color.LightGray, fontSize = 10.sp)
+            else -> events.forEach { event ->
+                Text(com.example.wallpaper.CalendarEventFormatter.line(event), color = Color(0xFFE6E6E6), fontSize = 10.sp, maxLines = 1)
+            }
+        }
+    }
+}
 
 @Composable
 private fun WeatherLayerPreview(layer: LayerModel) {
@@ -217,6 +246,13 @@ fun EditorScreen(
     background = remember(canvas.backgroundColor) { runCatching { Color(android.graphics.Color.parseColor(canvas.backgroundColor)) }.getOrDefault(Color(0xFF303030)) }
     var previewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val context = LocalContext.current
+    var pendingCalendarLayer by remember { mutableStateOf<LayerModel?>(null) }
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = pendingCalendarLayer
+        if (granted && pending != null) onAddLayer(pending)
+        else if (!granted) android.widget.Toast.makeText(context, "Calendar access is needed to show upcoming events.", android.widget.Toast.LENGTH_LONG).show()
+        pendingCalendarLayer = null
+    }
     var showSaveTextPresetDialog by remember { mutableStateOf(false) }
     var savedComponents by remember {
         mutableStateOf(com.example.data.SavedComponentCodec.decode(
@@ -791,6 +827,7 @@ fun EditorScreen(
                                         LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
                                         LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
                                         LayerType.WEATHER -> WeatherLayerPreview(layer)
+                                        LayerType.CALENDAR -> CalendarLayerPreview(layer)
                                         LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
                                         LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
                                         else -> Text(layer.name, color = Color.White, fontSize = 12.sp)
@@ -2224,6 +2261,16 @@ fun EditorScreen(
                     OutlinedTextField(value = selected.seriesSource, onValueChange = { onUpdateLayer(selected.copy(seriesSource = it.uppercase())) }, label = { Text("Source: DATE / TIME / BATTERY") })
                     OutlinedTextField(value = selected.seriesFormat, onValueChange = { onUpdateLayer(selected.copy(seriesFormat = it)) }, label = { Text("Date/time format (e.g. HH:mm)") })
                 }
+                if (selected.type == LayerType.CALENDAR) {
+                    Text("Calendar access is read-only. Events are not changed.", color = Color.LightGray, fontSize = 12.sp)
+                    OutlinedTextField(value = selected.calendarDaysAhead.toString(), onValueChange = { it.toIntOrNull()?.let { v -> onUpdateLayer(selected.copy(calendarDaysAhead = v.coerceIn(1, 365))) } }, label = { Text("Look ahead (days, 1–365)") })
+                    OutlinedTextField(value = selected.calendarMaxEvents.toString(), onValueChange = { it.toIntOrNull()?.let { v -> onUpdateLayer(selected.copy(calendarMaxEvents = v.coerceIn(1, 20))) } }, label = { Text("Maximum events (1–20)") })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = selected.calendarShowTime, onCheckedChange = { onUpdateLayer(selected.copy(calendarShowTime = it)) })
+                        Text("Show event time", color = Color.White)
+                    }
+                    Text(if (com.example.wallpaper.CalendarEventRepository.hasReadPermission(context)) "Calendar permission granted" else "Tap Add Calendar & Events to request calendar permission.", color = Color.LightGray, fontSize = 11.sp)
+                }
                 if (selected.type == LayerType.WEATHER) {
                     var latitudeInput by remember(selected.id) { mutableStateOf(selected.weatherLatitude.toString()) }
                     var longitudeInput by remember(selected.id) { mutableStateOf(selected.weatherLongitude.toString()) }
@@ -2463,6 +2510,16 @@ fun EditorScreen(
                             itemsForColumn.forEach { option ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth().clickable {
+                                        if (option.type == LayerType.CALENDAR) {
+                                            val calendarLayer = option.createLayer(System.nanoTime().toString())
+                                            if (com.example.wallpaper.CalendarEventRepository.hasReadPermission(context)) onAddLayer(calendarLayer)
+                                            else {
+                                                pendingCalendarLayer = calendarLayer
+                                                calendarPermissionLauncher.launch(android.Manifest.permission.READ_CALENDAR)
+                                            }
+                                            showAddDialog = false
+                                            return@clickable
+                                        }
                                         if (option.requiresAssetPicker) {
                                             assetPicker.launch(arrayOf("image/*"))
                                             showAddDialog = false
