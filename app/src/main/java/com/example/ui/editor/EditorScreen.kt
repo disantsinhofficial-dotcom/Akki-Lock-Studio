@@ -822,6 +822,7 @@ fun EditorScreen(
                                         )
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
+                                        LayerType.SHAPE_PATH -> AndroidView(factory = { SvgPathPreviewView(it, layer) }, update = { it.setLayer(layer) }, modifier = Modifier.fillMaxSize())
                                         LayerType.PROGRESS -> Box(Modifier.fillMaxSize().background(Color(0xFF777777), RoundedCornerShape(100.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth((layer.progressValue / layer.progressMax.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))) }
                                         LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
                                         LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
@@ -2220,6 +2221,19 @@ fun EditorScreen(
                     }
                 }
                 Text("ADVANCED TEXT EFFECTS", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (selected.type == LayerType.SHAPE_PATH) {
+                    Text("SVG PATH • 100 × 100 VIEWPORT", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = selected.svgPathData,
+                        onValueChange = { onUpdateLayer(selected.copy(svgPathData = it)) },
+                        label = { Text("SVG path data") },
+                        placeholder = { Text("M 10 10 L 90 10 L 50 90 Z") },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Supports standard SVG path commands. Keep coordinates in the 0–100 viewport; malformed paths are skipped safely.", color = Color.LightGray, fontSize = 10.sp)
+                }
                 OutlinedTextField(value = selected.gradientStart, onValueChange = { onUpdateLayer(selected.copy(gradientStart = it)) }, label = { Text("Gradient start color") })
                 OutlinedTextField(value = selected.gradientEnd, onValueChange = { onUpdateLayer(selected.copy(gradientEnd = it)) }, label = { Text("Gradient end color") })
                 Text("Gradient angle: ${selected.gradientAngle.roundToInt()}°", color = Color.LightGray, fontSize = 11.sp)
@@ -2538,7 +2552,7 @@ fun EditorScreen(
                                                 when (option.title) {
                                                     "Component", "Clock Component", "Battery Component", "Music Component" -> Icons.Default.Inventory2
                                                     "Text" -> Icons.Default.TextFields
-                                                    "Shape", "Rectangle", "Circle" -> Icons.Default.Category
+                                                    "Shape", "Rectangle", "Circle", "Path" -> Icons.Default.Category
                                                     "Image" -> Icons.Default.Image
                                                     "Icon" -> Icons.Default.Extension
                                                     "Progress" -> Icons.Default.DonutLarge
