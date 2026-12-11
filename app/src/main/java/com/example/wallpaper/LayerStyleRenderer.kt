@@ -1,6 +1,7 @@
 package com.example.wallpaper
 
 import android.graphics.Canvas
+import android.graphics.BlurMaskFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
@@ -43,6 +44,11 @@ internal object LayerStyleRenderer {
     ) {
         paint.shader = null
         paint.clearShadowLayer()
+        paint.maskFilter = null
+        val blurRadius = layer.optDouble("blurRadius", 0.0).toFloat().coerceIn(0f, 100f)
+        if (blurRadius > 0f) {
+            paint.maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
+        }
         paint.color = baseColor
         paint.alpha = alpha.coerceIn(0, 255)
 
