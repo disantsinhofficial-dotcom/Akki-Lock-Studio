@@ -88,12 +88,12 @@ private fun WeatherLayerPreview(layer: LayerModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            snapshot?.summary ?: if (latitude == 0f && longitude == 0f) "Set weather location" else "Loading weather…",
+            snapshot?.summaryFor(layer.weatherTemperatureUnit) ?: if (latitude == 0f && longitude == 0f) "Set weather location" else "Loading weather…",
             color = Color.White,
             fontSize = 13.sp
         )
         Text(
-            snapshot?.details ?: "Current conditions",
+            snapshot?.detailsFor(layer.weatherTemperatureUnit, layer.weatherWindUnit) ?: "Current conditions",
             color = Color.LightGray,
             fontSize = 10.sp
         )
@@ -2239,6 +2239,16 @@ fun EditorScreen(
                             onUpdateLayer(selected.copy(weatherLongitude = value.coerceIn(-180f, 180f)))
                         }
                     }, label = { Text("Longitude (-180 to 180)") })
+                    Text("Temperature unit", color = Color.White, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selected.weatherTemperatureUnit == "C", onClick = { onUpdateLayer(selected.copy(weatherTemperatureUnit = "C")) }, label = { Text("Celsius (°C)") })
+                        FilterChip(selected = selected.weatherTemperatureUnit == "F", onClick = { onUpdateLayer(selected.copy(weatherTemperatureUnit = "F")) }, label = { Text("Fahrenheit (°F)") })
+                    }
+                    Text("Wind speed unit", color = Color.White, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selected.weatherWindUnit == "KMH", onClick = { onUpdateLayer(selected.copy(weatherWindUnit = "KMH")) }, label = { Text("km/h") })
+                        FilterChip(selected = selected.weatherWindUnit == "MPH", onClick = { onUpdateLayer(selected.copy(weatherWindUnit = "MPH")) }, label = { Text("mph") })
+                    }
                     Text("Enter coordinates for the location whose weather you want to display.", color = Color.LightGray, fontSize = 12.sp)
                 }
                 if (selected.type == LayerType.COMPONENT) {
