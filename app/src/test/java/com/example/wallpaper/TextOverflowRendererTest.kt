@@ -50,6 +50,36 @@ class TextOverflowRendererTest {
     }
 
     @Test
+    fun textPaddingRestrictsRenderedContentToInsetBounds() {
+        val bitmap = Bitmap.createBitmap(120, 90, Bitmap.Config.ARGB_8888)
+        try {
+            LayerStyleRenderer.drawStyledTextBlock(
+                Canvas(bitmap), "PAD",
+                RectF(10f, 10f, 110f, 80f),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 24f },
+                JSONObject().put("padding", 18.0),
+                overflowMode = "CLIP"
+            )
+            var minX = bitmap.width
+            var maxX = -1
+            var minY = bitmap.height
+            var maxY = -1
+            for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+                if (bitmap.getPixel(x, y) != android.graphics.Color.TRANSPARENT) {
+                    minX = minOf(minX, x); maxX = maxOf(maxX, x)
+                    minY = minOf(minY, y); maxY = maxOf(maxY, y)
+                }
+            }
+            assertTrue("Padding should move text inside the left inset", minX >= 28)
+            assertTrue("Padding should keep text inside the right inset", maxX < 92)
+            assertTrue("Padding should move text inside the top inset", minY >= 28)
+            assertTrue("Padding should keep text inside the bottom inset", maxY < 62)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Test
     fun wrapModePlacesTextOnMultipleLinesAndRestoresPaintSize() {
         val (bitmap, paint) = render("WRAP")
         try {
