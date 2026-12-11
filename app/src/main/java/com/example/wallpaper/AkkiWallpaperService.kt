@@ -805,7 +805,11 @@ class AkkiWallpaperService : WallpaperService() {
                 val y = layoutPosition?.second ?: layer.optDouble("y", 100.0).toFloat()
                 val w = layer.optDouble("width", 200.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
                 val h = layer.optDouble("height", 100.0).toFloat() * layer.optDouble("scale", 1.0).toFloat()
-                if (designX < x || designX > x + w || designY < y || designY > y + h) continue
+                val rotation = layer.optDouble("rotation", 0.0).toFloat()
+                if (!LayerTouchHitTest.contains(
+                        designX, designY, x, y, x + w, y + h, rotation
+                    )
+                ) continue
                 when (layer.optString("touchAction", "NONE")) {
                     "OPEN_URL" -> runCatching {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(layer.optString("touchValue"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
