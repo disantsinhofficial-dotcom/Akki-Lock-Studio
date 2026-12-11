@@ -2627,6 +2627,8 @@ private class StyledTextPreviewView(context: Context) : View(context) {
             put("glowRadius", layer.glowRadius); put("glowColor", layer.glowColor)
             put("textStrokeWidth", layer.textStrokeWidth); put("textStrokeColor", layer.textStrokeColor)
             put("textDecoration", layer.textDecoration)
+            put("blurRadius", layer.blurRadius)
+            put("padding", layer.padding)
             put("textOverflowMode", layer.textOverflowMode)
             put("textMaxLines", layer.textMaxLines)
             put("textMinFontSize", layer.textMinFontSize)
