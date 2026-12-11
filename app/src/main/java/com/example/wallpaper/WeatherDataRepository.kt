@@ -15,8 +15,25 @@ data class WeatherSnapshot(
     val isDay: Boolean
 ) {
     val condition: String get() = conditionFor(weatherCode)
-    val summary: String get() = String.format(Locale.getDefault(), "%.0f°  %s", temperature, condition)
-    val details: String get() = String.format(Locale.getDefault(), "Feels %.0f°  ·  Humidity %d%%  ·  Wind %.0f km/h", apparentTemperature, humidity, windSpeed)
+    val summary: String get() = summaryFor("C")
+    val details: String get() = detailsFor("C", "KMH")
+
+    fun summaryFor(temperatureUnit: String): String {
+        val value = displayTemperature(temperature, temperatureUnit)
+        val symbol = if (temperatureUnit.equals("F", ignoreCase = true)) "°F" else "°C"
+        return String.format(Locale.getDefault(), "%.0f%s  %s", value, symbol, condition)
+    }
+
+    fun detailsFor(temperatureUnit: String, windUnit: String): String {
+        val feelsLike = displayTemperature(apparentTemperature, temperatureUnit)
+        val useMph = windUnit.equals("MPH", ignoreCase = true)
+        val speed = if (useMph) windSpeed * 0.621371 else windSpeed
+        val speedUnit = if (useMph) "mph" else "km/h"
+        return String.format(Locale.getDefault(), "Feels %.0f°  ·  Humidity %d%%  ·  Wind %.0f %s", feelsLike, humidity, speed, speedUnit)
+    }
+
+    private fun displayTemperature(celsius: Double, unit: String): Double =
+        if (unit.equals("F", ignoreCase = true)) celsius * 9.0 / 5.0 + 32.0 else celsius
 
     companion object {
         fun conditionFor(code: Int): String = when (code) {
