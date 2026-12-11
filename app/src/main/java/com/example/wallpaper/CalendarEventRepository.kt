@@ -7,6 +7,7 @@ import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -27,9 +28,26 @@ object CalendarEventFormatter {
 
     fun line(event: CalendarEvent, locale: Locale = Locale.getDefault(), includeTime: Boolean = true): String {
         val start = Date(event.beginMillis)
+        val today = Calendar.getInstance().apply {
+            timeInMillis = System.currentTimeMillis()
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val eventDay = Calendar.getInstance().apply {
+            timeInMillis = event.beginMillis
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
         val date = when {
-            android.text.format.DateUtils.isToday(event.beginMillis) -> "Today"
-            android.text.format.DateUtils.isToday(event.beginMillis - 24L * 60L * 60L * 1000L) -> "Tomorrow"
+            eventDay.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                eventDay.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> "Today"
+            eventDay.get(Calendar.YEAR) == tomorrow.get(Calendar.YEAR) &&
+                eventDay.get(Calendar.DAY_OF_YEAR) == tomorrow.get(Calendar.DAY_OF_YEAR) -> "Tomorrow"
             else -> SimpleDateFormat("EEE, d MMM", locale).format(start)
         }
         val time = if (!includeTime) "" else if (event.allDay) " · All day" else " · " + SimpleDateFormat("HH:mm", locale).format(start)
