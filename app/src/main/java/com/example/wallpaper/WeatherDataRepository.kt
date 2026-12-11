@@ -76,7 +76,9 @@ object WeatherDataRepository {
         val prefix = key(latitude, longitude)
         val now = System.currentTimeMillis()
         val lastAttempt = prefs.getLong("${prefix}_attempt", 0L)
-        if (now - lastAttempt < if (prefs.contains("${prefix}_temperature")) REFRESH_INTERVAL_MS else RETRY_INTERVAL_MS) return
+        val lastUpdated = prefs.getLong("${prefix}_updated", 0L)
+        if (now - lastAttempt < RETRY_INTERVAL_MS) return
+        if (prefs.contains("${prefix}_temperature") && now - lastUpdated < REFRESH_INTERVAL_MS) return
         synchronized(inFlight) {
             if (!inFlight.add(prefix)) return
         }
