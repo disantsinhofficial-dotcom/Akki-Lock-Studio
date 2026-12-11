@@ -127,18 +127,26 @@ object CalendarEventRepository {
                 val allDayIndex = cursor.getColumnIndex(CalendarContract.Instances.ALL_DAY)
                 if (titleIndex >= 0 && beginIndex >= 0 && endIndex >= 0 && allDayIndex >= 0) {
                     while (cursor.moveToNext() && result.size < limit) {
-                        result += CalendarEvent(
-                            cursor.getString(titleIndex).orEmpty(),
-                            cursor.getLong(beginIndex),
-                            cursor.getLong(endIndex),
-                            cursor.getInt(allDayIndex) != 0
-                        )
+                        val title = cursor.getString(titleIndex).orEmpty().trim()
+                        val begin = cursor.getLong(beginIndex)
+                        val eventEnd = cursor.getLong(endIndex)
+                        // Do not let blank or expired provider rows consume the visible limit.
+                        if (title.isNotEmpty() && eventEnd >= now) {
+                            result += CalendarEvent(
+                                title,
+                                begin,
+                                eventEnd,
+                                cursor.getInt(allDayIndex) != 0
+                            )
+                        }
                     }
                 }
             }
         } catch (_: SecurityException) {
             return emptyList()
         } catch (_: IllegalArgumentException) {
+            return emptyList()
+        } catch (_: RuntimeException) {
             return emptyList()
         }
 
