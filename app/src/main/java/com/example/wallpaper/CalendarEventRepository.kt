@@ -1,0 +1,113 @@
+package com.example.wallpaper
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class CalendarEvent(
+    val title: String,
+    val beginMillis: Long,
+    val endMillis: Long,
+    val allDay: Boolean
+)
+
+object CalendarEventFormatter {
+    fun upcoming(events: List<CalendarEvent>, nowMillis: Long, maxEvents: Int): List<CalendarEvent> =
+        events.asSequence()
+            .filter { it.title.isNotBlank() && it.endMillis >= nowMillis }
+            .sortedBy { it.beginMillis }
+            .take(maxEvents.coerceIn(1, 20))
+            .toList()
+
+    fun line(event: CalendarEvent, locale: Locale = Locale.getDefault()): String {
+        val start = Date(event.beginMillis)
+        val date = when {
+            android.text.format.DateUtils.isToday(event.beginMillis) -> "Today"
+            android.text.format.DateUtils.isToday(event.beginMillis - 24L * 60L * 60L * 1000L) -> "Tomorrow"
+            else -> SimpleDateFormat("EEE, d MMM", locale).format(start)
+        }
+        val time = if (event.allDay) "All day" else SimpleDateFormat("HH:mm", locale).format(start)
+        return date + " · " + time + "  " + event.title
+    }
+}
+
+/** Read-only calendar access shared by the editor and live wallpaper. */
+object CalendarEventRepository {
+    private const val CACHE_TTL_MS = 60_000L
+    private var cachedAt = 0L
+    private var cachedDaysAhead = -1
+    private var cachedMaxEvents = -1
+    private var cachedEvents: List<CalendarEvent> = emptyList()
+
+    fun hasReadPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
+            PackageManager.PERMISSION_GRANTED
+
+    @Synchronized
+    fun read(context: Context, daysAhead: Int = 30, maxEvents: Int = 5, forceRefresh: Boolean = false): List<CalendarEvent> {
+        if (!hasReadPermission(context)) return emptyList()
+        val days = daysAhead.coerceIn(1, 365)
+        val limit = maxEvents.coerceIn(1, 20)
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && cachedDaysAhead == days && cachedMaxEvents == limit &&
+            now - cachedAt < CACHE_TTL_MS
+        ) return cachedEvents
+
+        val end = now + days * 24L * 60L * 60L * 1000L
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(now.toString())
+            .appendPath(end.toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY
+        )
+        val result = ArrayList<CalendarEvent>()
+        try {
+            context.contentResolver.query(
+                uri, projection, null, null, CalendarContract.Instances.BEGIN + " ASC"
+            )?.use { cursor ->
+                val titleIndex = cursor.getColumnIndex(CalendarContract.Instances.TITLE)
+                val beginIndex = cursor.getColumnIndex(CalendarContract.Instances.BEGIN)
+                val endIndex = cursor.getColumnIndex(CalendarContract.Instances.END)
+                val allDayIndex = cursor.getColumnIndex(CalendarContract.Instances.ALL_DAY)
+                if (titleIndex >= 0 && beginIndex >= 0 && endIndex >= 0 && allDayIndex >= 0) {
+                    while (cursor.moveToNext() && result.size < limit) {
+                        result += CalendarEvent(
+                            cursor.getString(titleIndex).orEmpty(),
+                            cursor.getLong(beginIndex),
+                            cursor.getLong(endIndex),
+                            cursor.getInt(allDayIndex) != 0
+                        )
+                    }
+                }
+            }
+        } catch (_: SecurityException) {
+            return emptyList()
+        } catch (_: IllegalArgumentException) {
+            return emptyList()
+        }
+
+        val upcoming = CalendarEventFormatter.upcoming(result, now, limit)
+        cachedAt = now
+        cachedDaysAhead = days
+        cachedMaxEvents = limit
+        cachedEvents = upcoming
+        return upcoming
+    }
+
+    @Synchronized
+    fun invalidate() {
+        cachedAt = 0L
+        cachedDaysAhead = -1
+        cachedMaxEvents = -1
+        cachedEvents = emptyList()
+    }
+}
