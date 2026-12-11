@@ -16,7 +16,7 @@ data class WeatherSnapshot(
 ) {
     val condition: String get() = conditionFor(weatherCode)
     val summary: String get() = String.format(Locale.getDefault(), "%.0f°  %s", temperature, condition)
-    val details: String get() = String.format(Locale.getDefault(), "Feels %.0f°  ·  Humidity %d%%", apparentTemperature, humidity)
+    val details: String get() = String.format(Locale.getDefault(), "Feels %.0f°  ·  Humidity %d%%  ·  Wind %.0f km/h", apparentTemperature, humidity, windSpeed)
 
     companion object {
         fun conditionFor(code: Int): String = when (code) {
