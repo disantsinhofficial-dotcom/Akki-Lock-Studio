@@ -12,6 +12,15 @@ class WeatherDataRepositoryTest {
     }
 
     @Test
+    fun weatherUnitsConvertTemperatureAndWindForDisplay() {
+        val snapshot = WeatherSnapshot(temperature = 0.0, apparentTemperature = 10.0, humidity = 60, windSpeed = 10.0, weatherCode = 0, isDay = true)
+        assertTrue(snapshot.summaryFor("F").contains("32°F"))
+        assertTrue(snapshot.detailsFor("F", "MPH").contains("Feels 50°"))
+        assertTrue(snapshot.detailsFor("C", "MPH").contains("Wind 6 mph"))
+        assertTrue(snapshot.summaryFor("C").contains("0°C"))
+    }
+
+    @Test
     fun weatherCodesMapToReadableConditions() {
         assertEquals("Clear", WeatherSnapshot.conditionFor(0))
         assertEquals("Partly cloudy", WeatherSnapshot.conditionFor(2))
