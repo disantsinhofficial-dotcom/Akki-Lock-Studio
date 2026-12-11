@@ -13,12 +13,36 @@ data class ProjectDocument(
     val layers: List<LayerModel> = emptyList(),
     val assets: List<ProjectAsset> = emptyList(),
     val globals: List<ProjectGlobal> = emptyList(),
-    val canvas: ProjectCanvas = ProjectCanvas()
+    val canvas: ProjectCanvas = ProjectCanvas(),
+    /** User-authored automation flows; absent in older project files. */
+    val flows: List<ProjectFlow> = emptyList()
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
     }
 }
+
+data class ProjectFlow(
+    val id: String,
+    val name: String,
+    val enabled: Boolean = true,
+    val trigger: FlowTriggerType = FlowTriggerType.MANUAL,
+    /** Trigger-specific value, such as interval milliseconds or a formula expression. */
+    val triggerValue: String = "",
+    val actions: List<ProjectFlowAction> = emptyList()
+)
+
+enum class FlowTriggerType { MANUAL, TOUCH, INTERVAL, CRON, FORMULA }
+
+enum class FlowActionType { SET_GLOBAL, INCREMENT_GLOBAL, DELAY, HTTP_GET, SET_LAYER_VISIBILITY, START_ANIMATION }
+
+data class ProjectFlowAction(
+    val id: String,
+    val type: FlowActionType,
+    val target: String = "",
+    val value: String = "",
+    val delayMs: Long = 0L
+)
 
 data class ProjectAsset(
     val id: String,
