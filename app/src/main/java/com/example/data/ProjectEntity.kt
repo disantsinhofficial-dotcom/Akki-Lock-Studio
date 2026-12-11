@@ -120,6 +120,10 @@ data class LayerModel(
     /** Manual coordinates for weather lookup; avoids requiring device location permission. */
     val weatherLatitude: Float = 0f,
     val weatherLongitude: Float = 0f,
+    /** Display temperature as C or F; cached source values remain Celsius. */
+    val weatherTemperatureUnit: String = "C",
+    /** Display wind speed as KMH or MPH; cached source values remain km/h. */
+    val weatherWindUnit: String = "KMH",
     val componentKind: String = "BATTERY"
 )
 
