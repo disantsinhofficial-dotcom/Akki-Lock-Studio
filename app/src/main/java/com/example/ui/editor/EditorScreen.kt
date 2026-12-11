@@ -2191,8 +2191,20 @@ fun EditorScreen(
                     OutlinedTextField(value = selected.seriesFormat, onValueChange = { onUpdateLayer(selected.copy(seriesFormat = it)) }, label = { Text("Date/time format (e.g. HH:mm)") })
                 }
                 if (selected.type == LayerType.WEATHER) {
-                    OutlinedTextField(value = selected.weatherLatitude.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(weatherLatitude = v.coerceIn(-90f, 90f))) } }, label = { Text("Latitude (-90 to 90)") })
-                    OutlinedTextField(value = selected.weatherLongitude.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(weatherLongitude = v.coerceIn(-180f, 180f))) } }, label = { Text("Longitude (-180 to 180)") })
+                    var latitudeInput by remember(selected.id) { mutableStateOf(selected.weatherLatitude.toString()) }
+                    var longitudeInput by remember(selected.id) { mutableStateOf(selected.weatherLongitude.toString()) }
+                    OutlinedTextField(value = latitudeInput, onValueChange = { input ->
+                        latitudeInput = input
+                        input.toFloatOrNull()?.let { value ->
+                            onUpdateLayer(selected.copy(weatherLatitude = value.coerceIn(-90f, 90f)))
+                        }
+                    }, label = { Text("Latitude (-90 to 90)") })
+                    OutlinedTextField(value = longitudeInput, onValueChange = { input ->
+                        longitudeInput = input
+                        input.toFloatOrNull()?.let { value ->
+                            onUpdateLayer(selected.copy(weatherLongitude = value.coerceIn(-180f, 180f)))
+                        }
+                    }, label = { Text("Longitude (-180 to 180)") })
                     Text("Enter coordinates for the location whose weather you want to display.", color = Color.LightGray, fontSize = 12.sp)
                 }
                 if (selected.type == LayerType.COMPONENT) {
