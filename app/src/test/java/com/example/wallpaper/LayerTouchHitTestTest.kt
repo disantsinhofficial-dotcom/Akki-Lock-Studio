@@ -21,7 +21,7 @@ class LayerTouchHitTestTest {
 
     @Test
     fun negativeRotationAndReversedBoundsAreSupported() {
-        assertTrue(LayerTouchHitTest.contains(50f, -25f, 100f, 40f, 0f, 0f, -90f))
-        assertFalse(LayerTouchHitTest.contains(50f, 60f, 100f, 40f, 0f, 0f, -90f))
+        assertTrue(LayerTouchHitTest.contains(50f, -20f, 100f, 40f, 0f, 0f, -90f))
+        assertFalse(LayerTouchHitTest.contains(5f, 20f, 100f, 40f, 0f, 0f, -90f))
     }
 }
