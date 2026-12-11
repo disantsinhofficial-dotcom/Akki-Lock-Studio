@@ -427,6 +427,7 @@ class AkkiWallpaperService : WallpaperService() {
                     canvas.drawOval(animatedBounds, paint)
                     LayerStyleRenderer.drawShapeBorder(canvas, animatedBounds, layer, paint, oval = true)
                 }
+                "SHAPE_PATH" -> SvgPathShapeRenderer.draw(canvas, animatedBounds, layer, paint)
                 "MORPHING_TEXT" -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.textAlign = Paint.Align.CENTER
