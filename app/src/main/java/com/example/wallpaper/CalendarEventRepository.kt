@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 data class CalendarEvent(
     val title: String,
@@ -38,11 +39,22 @@ object CalendarEventFormatter {
 
 /** Read-only calendar access shared by the editor and live wallpaper. */
 object CalendarEventRepository {
+    private val executor = Executors.newSingleThreadExecutor()
     private const val CACHE_TTL_MS = 60_000L
     private var cachedAt = 0L
     private var cachedDaysAhead = -1
     private var cachedMaxEvents = -1
     private var cachedEvents: List<CalendarEvent> = emptyList()
+
+    @Synchronized
+    fun peek(): List<CalendarEvent> = cachedEvents
+
+    fun refreshAsync(context: Context, daysAhead: Int, maxEvents: Int, onComplete: () -> Unit) {
+        executor.execute {
+            read(context, daysAhead, maxEvents, forceRefresh = true)
+            onComplete()
+        }
+    }
 
     fun hasReadPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
