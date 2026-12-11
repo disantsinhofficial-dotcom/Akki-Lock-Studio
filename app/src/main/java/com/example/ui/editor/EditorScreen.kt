@@ -66,6 +66,35 @@ import com.example.data.LayerType
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
+
+@Composable
+private fun WeatherLayerPreview(layer: LayerModel) {
+    val context = LocalContext.current
+    val latitude = layer.weatherLatitude
+    val longitude = layer.weatherLongitude
+    var snapshot by remember(layer.id, latitude, longitude) {
+        mutableStateOf(WeatherDataRepository.read(context, latitude, longitude))
+    }
+    LaunchedEffect(layer.id, latitude, longitude) {
+        snapshot = WeatherDataRepository.read(context, latitude, longitude)
+        WeatherDataRepository.refresh(context, latitude, longitude) {
+            snapshot = WeatherDataRepository.read(context, latitude, longitude)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            snapshot?.summary ?: if (latitude == 0f && longitude == 0f) "Set weather location" else "Loading weather…",
+            color = Color.White,
+            fontSize = 13.sp
+        )
+        Text(
+            snapshot?.details ?: "Current conditions",
+            color = Color.LightGray,
+            fontSize = 10.sp
+        )
+    }
+}
+
 private data class EditorHistorySnapshot(
     val layers: List<LayerModel>,
     val globals: List<ProjectGlobal>,
@@ -756,7 +785,7 @@ fun EditorScreen(
                                         LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
                                         LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
                                         LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
-                                        LayerType.WEATHER -> Column { Text("Weather · live", color = Color.White, fontSize = 13.sp); Text(if (layer.weatherLatitude == 0f && layer.weatherLongitude == 0f) "Set coordinates in properties" else "${layer.weatherLatitude}, ${layer.weatherLongitude}", color = Color.LightGray, fontSize = 10.sp) }
+                                        LayerType.WEATHER -> WeatherLayerPreview(layer)
                                         LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
                                         LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
                                         else -> Text(layer.name, color = Color.White, fontSize = 12.sp)
