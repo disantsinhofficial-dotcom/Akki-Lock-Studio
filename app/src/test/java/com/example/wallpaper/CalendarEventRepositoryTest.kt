@@ -34,6 +34,23 @@ class CalendarEventRepositoryTest {
     }
 
     @Test
+    fun dateLabelsUseSuppliedCurrentTime() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.JANUARY, 1, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val today = CalendarEvent("Today event", now + 60_000L, now + 120_000L, false)
+        val tomorrowStart = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+        val tomorrow = CalendarEvent("Tomorrow event", tomorrowStart, tomorrowStart + 60_000L, false)
+
+        assertTrue(CalendarEventFormatter.line(today, Locale.US, nowMillis = now).startsWith("Today"))
+        assertTrue(CalendarEventFormatter.line(tomorrow, Locale.US, nowMillis = now).startsWith("Tomorrow"))
+    }
+
+    @Test
     fun timedEventShowsStartTimeAndTitle() {
         val calendar = Calendar.getInstance().apply {
             set(2026, Calendar.JANUARY, 2, 14, 30, 0)
