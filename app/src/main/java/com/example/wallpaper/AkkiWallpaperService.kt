@@ -818,6 +818,12 @@ class AkkiWallpaperService : WallpaperService() {
                     "OPEN_APP" -> runCatching {
                         packageManager.getLaunchIntentForPackage(layer.optString("touchValue"))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { startActivity(it) }
                     }
+                    "PLAY_PAUSE", "NEXT_TRACK", "PREVIOUS_TRACK", "NEXT_PROJECT" -> {
+                        MediaTouchActionDispatcher.dispatch(
+                            this@AkkiWallpaperService,
+                            layer.optString("touchAction", "NONE")
+                        )
+                    }
                     "TOGGLE_VISIBILITY" -> {
                         val updated = projectLayers()
                         for (j in 0 until updated.length()) {

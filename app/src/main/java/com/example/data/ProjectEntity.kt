@@ -152,5 +152,16 @@ enum class AnimationType {
 }
 
 enum class TouchAction {
-    NONE, OPEN_APP, OPEN_URL, TOGGLE_VISIBILITY, NEXT_PROJECT, PLAY_PAUSE
+    NONE, OPEN_APP, OPEN_URL, TOGGLE_VISIBILITY,
+    /** Legacy serialized value; treated as NEXT_TRACK for existing projects. */
+    NEXT_PROJECT,
+    PLAY_PAUSE, NEXT_TRACK, PREVIOUS_TRACK;
+
+    val displayLabel: String
+        get() = when (this) {
+            NEXT_PROJECT, NEXT_TRACK -> "Next Track"
+            PREVIOUS_TRACK -> "Previous Track"
+            PLAY_PAUSE -> "Play / Pause"
+            else -> name.replace('_', ' ')
+        }
 }

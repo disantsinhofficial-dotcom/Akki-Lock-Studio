@@ -1427,10 +1427,10 @@ fun EditorScreen(
                             selected?.let { layer ->
                                 var menuExpanded by remember(layer.id) { mutableStateOf(false) }
                                 ExposedDropdownMenuBox(expanded = menuExpanded, onExpandedChange = { menuExpanded = !menuExpanded }) {
-                                    OutlinedTextField(value = layer.touchAction.name.replace('_', ' '), onValueChange = {}, readOnly = true, label = { Text("On tap action") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                                    OutlinedTextField(value = layer.touchAction.displayLabel, onValueChange = {}, readOnly = true, label = { Text("On tap action") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menuExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                                     ExposedDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                        TouchAction.values().forEach { action ->
-                                            DropdownMenuItem(text = { Text(action.name.replace('_', ' ')) }, onClick = { onUpdateLayer(layer.copy(touchAction = action)); menuExpanded = false })
+                                        TouchAction.values().filter { it != TouchAction.NEXT_PROJECT }.forEach { action ->
+                                            DropdownMenuItem(text = { Text(action.displayLabel) }, onClick = { onUpdateLayer(layer.copy(touchAction = action)); menuExpanded = false })
                                         }
                                     }
                                 }
