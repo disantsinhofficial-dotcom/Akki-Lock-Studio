@@ -2586,6 +2586,29 @@ fun EditorScreen(
 
 private fun layerColor(hex: String): Color = try { Color(android.graphics.Color.parseColor(hex)) } catch (_: Exception) { Color(0xFFE6E6E6) }
 
+private class SvgPathPreviewView(context: Context, private var layer: LayerModel) : View(context) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    fun setLayer(value: LayerModel) {
+        if (layer != value) { layer = value; invalidate() }
+    }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val current = layer
+        val bounds = android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
+        val style = org.json.JSONObject().apply {
+            put("svgPathData", current.svgPathData)
+            put("borderColor", current.borderColor)
+            put("borderWidth", current.borderWidth)
+        }
+        val color = runCatching { android.graphics.Color.parseColor(current.colorHex) }
+            .getOrDefault(android.graphics.Color.WHITE)
+        com.example.wallpaper.LayerStyleRenderer.preparePaint(
+            paint, style, bounds, color, (current.alpha.coerceIn(0f, 1f) * 255f).toInt()
+        )
+        com.example.wallpaper.SvgPathShapeRenderer.draw(canvas, bounds, style, paint)
+    }
+}
+
 private class GifPreviewView(context: Context, private var source: String) : View(context) {
     private var movie: Movie? = decode(source)
     private var startedAt = android.os.SystemClock.uptimeMillis()
