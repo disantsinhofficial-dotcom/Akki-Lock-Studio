@@ -155,19 +155,15 @@ private fun MusicLayerPreview() {
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            when {
-                !hasSession -> "♫  No active media session"
-                isPlaying -> "♫  Now playing"
-                else -> "♫  Playback paused"
-            },
+            com.example.wallpaper.MusicMetadataFormatter.statusLabel(hasSession, isPlaying),
             color = Color.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
         if (hasSession) {
-            Text(title.ifBlank { "Unknown track" }, color = Color.White, fontSize = 12.sp, maxLines = 1)
+            Text(com.example.wallpaper.MusicMetadataFormatter.titleLabel(title), color = Color.White, fontSize = 12.sp, maxLines = 1)
             Text(
-                listOf(artist, album).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Unknown artist" },
+                com.example.wallpaper.MusicMetadataFormatter.subtitleLabel(artist, album),
                 color = Color.LightGray,
                 fontSize = 10.sp,
                 maxLines = 1
