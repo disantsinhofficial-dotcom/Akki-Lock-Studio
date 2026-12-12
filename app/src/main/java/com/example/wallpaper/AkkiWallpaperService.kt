@@ -685,11 +685,28 @@ class AkkiWallpaperService : WallpaperService() {
                 "BATTERY" -> {
                     val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                    val scaleValue = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
-                    val percent = if (level >= 0 && scaleValue > 0) level * 100 / scaleValue else 0
+                    val scaleValue = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 0) ?: 0
+                    val status = battery?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, android.os.BatteryManager.BATTERY_STATUS_UNKNOWN)
+                        ?: android.os.BatteryManager.BATTERY_STATUS_UNKNOWN
+                    val reading = BatteryStatus.from(level, scaleValue, status)
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
                     paint.textAlign = Paint.Align.LEFT
-                    LayerStyleRenderer.drawStyledText(canvas, percent.toString() + "%", animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
+                    LayerStyleRenderer.drawStyledText(
+                        canvas,
+                        reading.percentage?.let { "$it%" } ?: "—",
+                        animatedBounds.left,
+                        animatedBounds.top + paint.textSize,
+                        paint,
+                        layer
+                    )
+                    if (animatedBounds.height() > paint.textSize * 1.6f) {
+                        paint.textSize = (paint.textSize * 0.45f).coerceAtLeast(9f)
+                        LayerStyleRenderer.drawStyledText(
+                            canvas, reading.stateLabel,
+                            animatedBounds.left, animatedBounds.top + paint.textSize * 2.4f,
+                            paint, layer
+                        )
+                    }
                 }
                 "PROGRESS" -> {
                     val maxValue = layer.optDouble("progressMax", 100.0).toFloat().coerceAtLeast(0.001f)
