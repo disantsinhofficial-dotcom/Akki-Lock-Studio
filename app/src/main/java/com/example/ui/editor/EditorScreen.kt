@@ -1384,6 +1384,46 @@ fun EditorScreen(
                                 Text("SELECTED · " + selected.name, color = Color(0xFF9A9A9A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 if (selected.type in setOf(LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT, LayerType.CLOCK)) {
                                     Text("TYPOGRAPHY", color = Color(0xFFB388FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text("FONT FAMILY", color = Color(0xFFB8B8B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    val builtInFontFamilies = listOf(
+                                        "sans-serif", "sans-serif-light", "sans-serif-condensed",
+                                        "sans-serif-medium", "sans-serif-black", "serif", "monospace",
+                                        "casual", "cursive", "sans-serif-smallcaps"
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        builtInFontFamilies.forEach { family ->
+                                            FilterChip(
+                                                selected = selected.fontName.equals(family, ignoreCase = true) && selected.fontAssetPath.isBlank(),
+                                                onClick = {
+                                                    onUpdateLayer(selected.copy(
+                                                        fontName = family,
+                                                        fontAssetId = "",
+                                                        fontAssetPath = ""
+                                                    ))
+                                                },
+                                                label = {
+                                                    Text(
+                                                        when (family) {
+                                                            "sans-serif" -> "Sans"
+                                                            "sans-serif-light" -> "Light"
+                                                            "sans-serif-condensed" -> "Condensed"
+                                                            "sans-serif-medium" -> "Medium"
+                                                            "sans-serif-black" -> "Black"
+                                                            "serif" -> "Serif"
+                                                            "monospace" -> "Mono"
+                                                            "casual" -> "Casual"
+                                                            "cursive" -> "Cursive"
+                                                            else -> "Small caps"
+                                                        },
+                                                        fontSize = 8.sp
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Weight", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.width(52.dp))
                                         Slider(value = selected.fontWeight.coerceIn(100, 900).toFloat(), onValueChange = { onUpdateLayer(selected.copy(fontWeight = (it / 100f).roundToInt() * 100)) }, valueRange = 100f..900f, steps = 7, modifier = Modifier.weight(1f))
