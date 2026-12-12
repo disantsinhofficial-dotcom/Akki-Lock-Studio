@@ -1410,7 +1410,7 @@ fun EditorScreen(
                                         }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        listOf("LEFT", "CENTER", "RIGHT").forEach { alignment ->
+                                        listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY").forEach { alignment ->
                                             FilterChip(selected = selected.textAlign.equals(alignment, true), onClick = { onUpdateLayer(selected.copy(textAlign = alignment)) }, label = { Text(alignment, fontSize = 8.sp) })
                                         }
                                         FilterChip(selected = selected.fontStyle.contains("ITALIC"), onClick = { onUpdateLayer(selected.copy(fontStyle = if (selected.fontStyle.contains("ITALIC")) "NORMAL" else "ITALIC")) }, label = { Text("Italic", fontSize = 8.sp) })
