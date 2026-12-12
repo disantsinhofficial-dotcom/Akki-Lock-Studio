@@ -19,7 +19,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.wallpaper.AkkiWallpaperService
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.wallpaper.AkkiMediaNotificationListener
+import com.example.example.wallpaper.AkkiWallpaperService
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPurple
 
@@ -27,6 +31,31 @@ import com.example.ui.theme.NeonPurple
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var musicAccessEnabled by remember { mutableStateOf(false) }
+
+    fun refreshMusicAccess() {
+        val expectedComponent = ComponentName(
+            context,
+            AkkiMediaNotificationListener::class.java
+        ).flattenToString()
+        musicAccessEnabled = isNotificationListenerEnabled(
+            Settings.Secure.getString(
+                context.contentResolver,
+                "enabled_notification_listeners"
+            ),
+            expectedComponent
+        )
+    }
+
+    LaunchedEffect(Unit) { refreshMusicAccess() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshMusicAccess()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Scaffold(
         topBar = {
@@ -49,6 +78,63 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item {
+                Text("Music Access", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Allow notification access to show the current song and artist in your lock-screen design.",
+                    color = Color.Gray,
+                    fontSize = 14.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (musicAccessEnabled) Icons.Default.CheckCircle else Icons.Default.MusicNote,
+                                contentDescription = null,
+                                tint = if (musicAccessEnabled) MaterialTheme.colorScheme.primary else NeonPurple
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Media notification access", fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (musicAccessEnabled) "Enabled" else "Not enabled",
+                                    color = if (musicAccessEnabled) MaterialTheme.colorScheme.primary else Color.Gray,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                        if (!musicAccessEnabled) {
+                            Text(
+                                "Akki uses this optional Android access to read media-session song details. You can enable or revoke it anytime in system settings.",
+                                color = Color.Gray,
+                                fontSize = 13.sp
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Open notification access settings")
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Text("Live Wallpaper Integration", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(4.dp))
