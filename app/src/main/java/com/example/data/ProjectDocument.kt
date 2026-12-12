@@ -104,6 +104,27 @@ object ProjectDocumentCodec {
         require(document.globals.map { it.name }.distinct().size == document.globals.size) {
             "Global names must be unique"
         }
+        require(document.flows.map { it.id }.distinct().size == document.flows.size) {
+            "Flow IDs must be unique"
+        }
+        document.flows.forEach { flow ->
+            require(flow.id.isNotBlank() && flow.name.isNotBlank()) { "Flow ID and name are required" }
+            require(flow.actions.map { it.id }.distinct().size == flow.actions.size) {
+                "Flow action IDs must be unique within a flow"
+            }
+            flow.actions.forEach { action ->
+                require(action.id.isNotBlank()) { "Flow action IDs are required" }
+                require(action.delayMs >= 0L) { "Flow action delays cannot be negative" }
+            }
+            if (flow.trigger == FlowTriggerType.INTERVAL) {
+                require(flow.triggerValue.toLongOrNull()?.let { it >= 1_000L } == true) {
+                    "Interval triggers must be at least 1000 milliseconds"
+                }
+            }
+            if (flow.trigger == FlowTriggerType.FORMULA) {
+                require(flow.triggerValue.isNotBlank()) { "Formula triggers need an expression" }
+            }
+        }
         require(document.assets.none { it.relativePath.startsWith("/") || it.relativePath.split('/').any { part -> part == ".." } }) {
             "Asset paths must stay inside the project bundle"
         }
