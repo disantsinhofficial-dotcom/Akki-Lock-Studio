@@ -23,6 +23,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.media.AudioManager
 import android.net.Uri
 import android.graphics.Movie
 import android.view.View
@@ -96,6 +100,50 @@ private fun CalendarLayerPreview(layer: LayerModel) {
                 Text(com.example.wallpaper.CalendarEventFormatter.line(event), color = Color(0xFFE6E6E6), fontSize = 10.sp, maxLines = 1)
             }
         }
+    }
+}
+
+@Composable
+private fun BatteryLayerPreview() {
+    val context = LocalContext.current
+    var batteryStatus by remember {
+        mutableStateOf(context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent != null) batteryStatus = intent
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+    val percent = if (level >= 0 && scale > 0) (level * 100 / scale) else null
+    val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+        status == BatteryManager.BATTERY_STATUS_FULL
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(percent?.let { "Battery $it%" } ?: "Battery unavailable", color = Color.White, fontSize = 13.sp)
+        Text(if (charging) "Charging" else "On battery", color = Color.LightGray, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun MusicLayerPreview() {
+    val context = LocalContext.current
+    var isPlaying by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        while (true) {
+            isPlaying = audioManager?.isMusicActive == true
+            delay(1000)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(if (isPlaying) "♫  Music playing" else "♫  No active playback", color = Color.White, fontSize = 13.sp)
+        Text("Track details require media-session access", color = Color.LightGray, fontSize = 10.sp)
     }
 }
 
@@ -829,8 +877,8 @@ fun EditorScreen(
                                         LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
                                         LayerType.WEATHER -> WeatherLayerPreview(layer)
                                         LayerType.CALENDAR -> CalendarLayerPreview(layer)
-                                        LayerType.BATTERY -> Text("Battery widget", color = Color(0xFFE6E6E6), fontSize = 13.sp)
-                                        LayerType.MUSIC -> Text("♫  Now Playing", color = Color.White, fontSize = 13.sp)
+                                        LayerType.BATTERY -> BatteryLayerPreview()
+                                        LayerType.MUSIC -> MusicLayerPreview()
                                         else -> Text(layer.name, color = Color.White, fontSize = 12.sp)
                                     }
                                 }
