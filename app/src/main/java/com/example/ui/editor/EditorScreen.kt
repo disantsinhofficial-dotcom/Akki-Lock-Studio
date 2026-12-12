@@ -132,17 +132,49 @@ private fun BatteryLayerPreview() {
 @Composable
 private fun MusicLayerPreview() {
     val context = LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var artist by remember { mutableStateOf("") }
+    var album by remember { mutableStateOf("") }
     var isPlaying by remember { mutableStateOf(false) }
+    var hasSession by remember { mutableStateOf(false) }
+
     LaunchedEffect(context) {
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val preferences = context.getSharedPreferences(
+            com.example.wallpaper.AkkiWallpaperService.PREFS,
+            Context.MODE_PRIVATE
+        )
         while (true) {
-            isPlaying = audioManager?.isMusicActive == true
+            title = preferences.getString(com.example.wallpaper.AkkiWallpaperService.KEY_MUSIC_TITLE, "").orEmpty()
+            artist = preferences.getString(com.example.wallpaper.AkkiWallpaperService.KEY_MUSIC_ARTIST, "").orEmpty()
+            album = preferences.getString(com.example.wallpaper.AkkiWallpaperService.KEY_MUSIC_ALBUM, "").orEmpty()
+            isPlaying = preferences.getBoolean(com.example.wallpaper.AkkiWallpaperService.KEY_MUSIC_PLAYING, false)
+            hasSession = preferences.getBoolean(com.example.wallpaper.AkkiWallpaperService.KEY_MUSIC_AVAILABLE, false)
             delay(1000)
         }
     }
+
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(if (isPlaying) "♫  Music playing" else "♫  No active playback", color = Color.White, fontSize = 13.sp)
-        Text("Track details require media-session access", color = Color.LightGray, fontSize = 10.sp)
+        Text(
+            when {
+                !hasSession -> "♫  No active media session"
+                isPlaying -> "♫  Now playing"
+                else -> "♫  Playback paused"
+            },
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (hasSession) {
+            Text(title.ifBlank { "Unknown track" }, color = Color.White, fontSize = 12.sp, maxLines = 1)
+            Text(
+                listOf(artist, album).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "Unknown artist" },
+                color = Color.LightGray,
+                fontSize = 10.sp,
+                maxLines = 1
+            )
+        } else {
+            Text("Enable Akki media access in Android Settings to show track details", color = Color.LightGray, fontSize = 10.sp)
+        }
     }
 }
 
