@@ -73,6 +73,12 @@ class AkkiWallpaperService : WallpaperService() {
         private var currentGifLayer: org.json.JSONObject? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_FLOWS) {
+                handler.post {
+                    handler.removeCallbacks(scheduledFlowTick)
+                    handler.post(scheduledFlowTick)
+                }
+            }
             if (key == KEY_LAYERS || key == KEY_GLOBALS ||
                 key == KEY_BACKGROUND_ASSET || key == KEY_BACKGROUND_COLOR
             ) {
@@ -88,6 +94,48 @@ class AkkiWallpaperService : WallpaperService() {
             getSharedPreferences(PREFS, MODE_PRIVATE)
                 .registerOnSharedPreferenceChangeListener(projectPreferencesListener)
             registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+            handler.post(scheduledFlowTick)
+        }
+
+        private val scheduledFlowTick = object : Runnable {
+            override fun run() {
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                val flows = runCatching {
+                    flowAdapter.fromJson(prefs.getString(KEY_FLOWS, "[]") ?: "[]") ?: emptyList()
+                }.getOrDefault(emptyList())
+                if (flows.none { it.enabled && (it.trigger == com.example.data.FlowTriggerType.INTERVAL || it.trigger == com.example.data.FlowTriggerType.CRON) }) {
+                    return
+                }
+
+                val lastRunsJson = runCatching {
+                    org.json.JSONObject(prefs.getString(KEY_FLOW_LAST_RUNS, "{}") ?: "{}")
+                }.getOrDefault(org.json.JSONObject())
+                val lastRuns = buildMap {
+                    val keys = lastRunsJson.keys()
+                    while (keys.hasNext()) {
+                        val id = keys.next()
+                        put(id, lastRunsJson.optLong(id, 0L))
+                    }
+                }
+                val now = java.time.ZonedDateTime.now()
+                val due = ProjectFlowRuntime.matchingScheduledFlows(
+                    flows,
+                    ProjectFlowRuntime.Event(
+                        now = now,
+                        lastTriggeredAtMs = lastRuns,
+                        globals = projectGlobals(projectLayers())
+                    )
+                )
+                if (due.isNotEmpty()) {
+                    val timestamp = now.toInstant().toEpochMilli()
+                    due.forEach { flow -> lastRunsJson.put(flow.id, timestamp) }
+                    prefs.edit().putString(KEY_FLOW_LAST_RUNS, lastRunsJson.toString()).apply()
+                    due.forEach { flow ->
+                        flowScope.launch { ProjectFlowExecutor(flowActionHost).execute(flow) }
+                    }
+                }
+                handler.postDelayed(this, SCHEDULED_FLOW_TICK_MS)
+            }
         }
 
         private fun activateTrigger(trigger: String) {
@@ -229,6 +277,7 @@ class AkkiWallpaperService : WallpaperService() {
             visible = false
             surfaceReady = false
             handler.removeCallbacks(frame)
+            handler.removeCallbacks(scheduledFlowTick)
             getSharedPreferences(PREFS, MODE_PRIVATE)
                 .unregisterOnSharedPreferenceChangeListener(projectPreferencesListener)
             runCatching { unregisterReceiver(unlockReceiver) }
@@ -938,6 +987,8 @@ class AkkiWallpaperService : WallpaperService() {
         private const val FRAME_INTERVAL_MS = 33L
         private const val CLOCK_INTERVAL_MS = 1000L
         private const val CALENDAR_INTERVAL_MS = 60_000L
+        private const val SCHEDULED_FLOW_TICK_MS = 1_000L
+        private const val KEY_FLOW_LAST_RUNS = "active_flow_last_runs"
         private const val DESIGN_WIDTH = 320f
         private const val DESIGN_HEIGHT = 640f
     }
