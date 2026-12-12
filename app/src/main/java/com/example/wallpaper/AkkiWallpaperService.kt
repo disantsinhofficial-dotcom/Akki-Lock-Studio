@@ -72,31 +72,6 @@ class AkkiWallpaperService : WallpaperService() {
         private val staticBitmaps = HashMap<String, Bitmap>()
         private var currentGifLayer: org.json.JSONObject? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_FLOWS) {
-                handler.post {
-                    handler.removeCallbacks(scheduledFlowTick)
-                    handler.post(scheduledFlowTick)
-                }
-            }
-            if (key == KEY_LAYERS || key == KEY_GLOBALS ||
-                key == KEY_BACKGROUND_ASSET || key == KEY_BACKGROUND_COLOR
-            ) {
-                handler.post {
-                    handler.removeCallbacks(frame)
-                    if (visible && surfaceReady) handler.post(frame)
-                }
-            }
-        }
-
-        init {
-            setTouchEventsEnabled(true)
-            getSharedPreferences(PREFS, MODE_PRIVATE)
-                .registerOnSharedPreferenceChangeListener(projectPreferencesListener)
-            registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
-            handler.post(scheduledFlowTick)
-        }
-
         private val scheduledFlowTick = object : Runnable {
             override fun run() {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -136,6 +111,31 @@ class AkkiWallpaperService : WallpaperService() {
                 }
                 handler.postDelayed(this, SCHEDULED_FLOW_TICK_MS)
             }
+        }
+
+        private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_FLOWS) {
+                handler.post {
+                    handler.removeCallbacks(scheduledFlowTick)
+                    handler.post(scheduledFlowTick)
+                }
+            }
+            if (key == KEY_LAYERS || key == KEY_GLOBALS ||
+                key == KEY_BACKGROUND_ASSET || key == KEY_BACKGROUND_COLOR
+            ) {
+                handler.post {
+                    handler.removeCallbacks(frame)
+                    if (visible && surfaceReady) handler.post(frame)
+                }
+            }
+        }
+
+        init {
+            setTouchEventsEnabled(true)
+            getSharedPreferences(PREFS, MODE_PRIVATE)
+                .registerOnSharedPreferenceChangeListener(projectPreferencesListener)
+            registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+            handler.post(scheduledFlowTick)
         }
 
         private fun activateTrigger(trigger: String) {
