@@ -332,8 +332,13 @@ internal object LayerStyleRenderer {
         var sourceCharOffset = 0
         var cursorBaseline = firstBaseline
         var cursorX = contentBounds.left
-        lines.forEach { line ->
+        lines.forEachIndexed { lineIndex, line ->
             val measured = measure(line)
+            val justify = layer.optString("textAlign", "LEFT").equals("JUSTIFY", ignoreCase = true) &&
+                lineIndex < lines.lastIndex && line.count { it == ' ' } > 0
+            val justifyGap = if (justify) {
+                ((contentBounds.width() - measured).coerceAtLeast(0f) / line.count { it == ' ' })
+            } else 0f
             val x = when (originalAlign) {
                 Paint.Align.CENTER -> contentBounds.centerX() - measured / 2f
                 Paint.Align.RIGHT -> contentBounds.right - measured
@@ -383,7 +388,9 @@ internal object LayerStyleRenderer {
                     cursorX = cursor
                     cursorBaseline = baseline
                 }
-                cursor += paint.measureText(glyph) + if (lineCodePointOffset < line.codePointCount(0, line.length) - 1) letterSpacingPx else 0f
+                cursor += paint.measureText(glyph) +
+                    if (lineCodePointOffset < line.codePointCount(0, line.length) - 1) letterSpacingPx else 0f
+                if (justify && glyph == " ") cursor += justifyGap
                 lineCodePointOffset++
             }
             verticalOffset += lineHeight + if (line.isBlank()) paragraphGap else 0f
