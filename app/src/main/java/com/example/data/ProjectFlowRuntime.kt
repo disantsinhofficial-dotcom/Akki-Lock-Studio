@@ -68,7 +68,7 @@ object ProjectFlowRuntime {
 
     private fun matchesCronField(field: String, value: Int, range: IntRange): Boolean {
         if (field.isBlank()) return false
-        return field.split(',').all { token ->
+        return field.split(',').any { token ->
             if (token.isBlank()) return@all false
             val pieces = token.split('/')
             if (pieces.size > 2) return@all false
