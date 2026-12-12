@@ -37,7 +37,7 @@ object ProjectFlowRuntime {
      * This method never performs network, storage, UI, or wallpaper side effects.
      */
     fun validateActions(actions: List<ProjectFlowAction>): Boolean = actions.all { action ->
-        if (action.id.isBlank() || action.delayMs < 0L) return@all false
+        if (action.id.isBlank() || action.delayMs < 0L) return@any false
         when (action.type) {
             FlowActionType.SET_GLOBAL ->
                 action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))
@@ -69,25 +69,25 @@ object ProjectFlowRuntime {
     private fun matchesCronField(field: String, value: Int, range: IntRange): Boolean {
         if (field.isBlank()) return false
         return field.split(',').any { token ->
-            if (token.isBlank()) return@all false
+            if (token.isBlank()) return@any false
             val pieces = token.split('/')
-            if (pieces.size > 2) return@all false
+            if (pieces.size > 2) return@any false
             val step = if (pieces.size == 2) pieces[1].toIntOrNull() else 1
-            if (step == null || step <= 0) return@all false
+            if (step == null || step <= 0) return@any false
             val base = pieces[0]
             val bounds = when {
                 base == "*" -> range.first..range.last
                 base.contains('-') -> {
                     val ends = base.split('-')
-                    if (ends.size != 2) return@all false
-                    val start = ends[0].toIntOrNull() ?: return@all false
-                    val end = ends[1].toIntOrNull() ?: return@all false
-                    if (start !in range || end !in range || start > end) return@all false
+                    if (ends.size != 2) return@any false
+                    val start = ends[0].toIntOrNull() ?: return@any false
+                    val end = ends[1].toIntOrNull() ?: return@any false
+                    if (start !in range || end !in range || start > end) return@any false
                     start..end
                 }
                 else -> {
-                    val number = base.toIntOrNull() ?: return@all false
-                    if (number !in range) return@all false
+                    val number = base.toIntOrNull() ?: return@any false
+                    if (number !in range) return@any false
                     number..number
                 }
             }
