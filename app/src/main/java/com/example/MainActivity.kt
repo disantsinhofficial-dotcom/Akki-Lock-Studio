@@ -16,6 +16,7 @@ import com.example.data.ProjectEntity
 import com.example.data.ProjectDocument
 import com.example.data.ProjectDocumentCodec
 import com.example.data.ProjectGlobal
+import com.example.data.ProjectFlow
 import com.example.data.ProjectCanvas
 import com.example.ui.ai.AiAssistantScreen
 import com.example.ui.dashboard.DashboardScreen
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
     private val layerListType = Types.newParameterizedType(List::class.java, LayerModel::class.java)
     private val layerAdapter = moshi.adapter<List<LayerModel>>(layerListType)
+    private val flowListType = Types.newParameterizedType(List::class.java, ProjectFlow::class.java)
+    private val flowAdapter = moshi.adapter<List<ProjectFlow>>(flowListType)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +106,7 @@ class MainActivity : ComponentActivity() {
                             .edit()
                             .putString(com.example.wallpaper.AkkiWallpaperService.KEY_LAYERS, layerAdapter.toJson(currentLayers))
                             .putString(com.example.wallpaper.AkkiWallpaperService.KEY_GLOBALS, encodeWallpaperGlobals(document?.globals ?: emptyList()))
+                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_FLOWS, flowAdapter.toJson(document?.flows ?: emptyList()))
                             .apply()
                         selectedProjectId = project.id
                         currentScreen = "editor"
