@@ -3,6 +3,7 @@ package com.example.ui.settings
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
