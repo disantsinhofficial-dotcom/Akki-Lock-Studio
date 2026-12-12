@@ -121,7 +121,10 @@ class AkkiWallpaperService : WallpaperService() {
                 }
             }
             if (key == KEY_LAYERS || key == KEY_GLOBALS ||
-                key == KEY_BACKGROUND_ASSET || key == KEY_BACKGROUND_COLOR
+                key == KEY_BACKGROUND_ASSET || key == KEY_BACKGROUND_COLOR ||
+                key == KEY_MUSIC_TITLE || key == KEY_MUSIC_ARTIST ||
+                key == KEY_MUSIC_ALBUM || key == KEY_MUSIC_PLAYING ||
+                key == KEY_MUSIC_AVAILABLE
             ) {
                 handler.post {
                     handler.removeCallbacks(frame)
