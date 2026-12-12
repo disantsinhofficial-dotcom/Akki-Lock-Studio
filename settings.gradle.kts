@@ -7,6 +7,10 @@ pluginManagement {
         includeGroupByRegex("androidx.*")
       }
     }
+    // Mirror Maven Central for Kotlin/Compose plugin marker resolution in CI.
+    maven {
+      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
     mavenCentral()
     gradlePluginPortal()
   }
