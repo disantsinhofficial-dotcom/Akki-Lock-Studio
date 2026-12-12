@@ -664,8 +664,19 @@ class AkkiWallpaperService : WallpaperService() {
                     val value = when (component) {
                         "CLOCK" -> java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
                         "MUSIC" -> {
-                            val manager = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
-                            if (manager.isMusicActive) "♫ Playing" else "♫ Paused"
+                            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                            val available = prefs.getBoolean(KEY_MUSIC_AVAILABLE, false)
+                            val title = prefs.getString(KEY_MUSIC_TITLE, "").orEmpty()
+                            val artist = prefs.getString(KEY_MUSIC_ARTIST, "").orEmpty()
+                            val playing = prefs.getBoolean(KEY_MUSIC_PLAYING, false)
+                            when {
+                                !available -> "♫ No media session"
+                                title.isNotBlank() && artist.isNotBlank() -> "$title — $artist"
+                                title.isNotBlank() -> title
+                                artist.isNotBlank() -> artist
+                                playing -> "♫ Playing"
+                                else -> "♫ Paused"
+                            }
                         }
                         else -> {
                             val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -999,6 +1010,11 @@ class AkkiWallpaperService : WallpaperService() {
         const val KEY_LAYERS = "active_layers_json"
         const val KEY_GLOBALS = "active_globals_json"
         const val KEY_FLOWS = "active_flows_json"
+        const val KEY_MUSIC_TITLE = "active_music_title"
+        const val KEY_MUSIC_ARTIST = "active_music_artist"
+        const val KEY_MUSIC_ALBUM = "active_music_album"
+        const val KEY_MUSIC_PLAYING = "active_music_playing"
+        const val KEY_MUSIC_AVAILABLE = "active_music_available"
         private const val KEY_BACKGROUND_ASSET = "background_asset"
         private const val KEY_BACKGROUND_COLOR = "background_color"
         private const val FRAME_INTERVAL_MS = 33L
