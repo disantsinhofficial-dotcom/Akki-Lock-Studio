@@ -119,14 +119,13 @@ private fun BatteryLayerPreview() {
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-    val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-    val percent = if (level >= 0 && scale > 0) (level * 100 / scale) else null
-    val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-        status == BatteryManager.BATTERY_STATUS_FULL
+    val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, 0) ?: 0
+    val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+        ?: BatteryManager.BATTERY_STATUS_UNKNOWN
+    val reading = com.example.wallpaper.BatteryStatus.from(level, scale, status)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(percent?.let { "Battery $it%" } ?: "Battery unavailable", color = Color.White, fontSize = 13.sp)
-        Text(if (charging) "Charging" else "On battery", color = Color.LightGray, fontSize = 10.sp)
+        Text(reading.percentage?.let { "Battery $it%" } ?: "Battery unavailable", color = Color.White, fontSize = 13.sp)
+        Text(reading.stateLabel, color = Color.LightGray, fontSize = 10.sp)
     }
 }
 
