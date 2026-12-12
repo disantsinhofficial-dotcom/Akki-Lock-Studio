@@ -37,7 +37,7 @@ object ProjectFlowRuntime {
      * This method never performs network, storage, UI, or wallpaper side effects.
      */
     fun validateActions(actions: List<ProjectFlowAction>): Boolean = actions.all { action ->
-        if (action.id.isBlank() || action.delayMs < 0L) return@any false
+        if (action.id.isBlank() || action.delayMs < 0L) return@all false
         when (action.type) {
             FlowActionType.SET_GLOBAL ->
                 action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))
