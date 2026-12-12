@@ -33,6 +33,23 @@ object ProjectFlowRuntime {
         }
 
     /**
+     * Returns only time-based flows due for this scheduler tick.
+     * Cron flows are limited to one execution per matching wall-clock minute,
+     * while interval flows retain their elapsed-time behavior.
+     */
+    fun matchingScheduledFlows(flows: List<ProjectFlow>, event: Event): List<ProjectFlow> =
+        matchingFlows(flows, event).filter { flow ->
+            when (flow.trigger) {
+                FlowTriggerType.INTERVAL -> true
+                FlowTriggerType.CRON -> {
+                    val previous = event.lastTriggeredAtMs[flow.id] ?: return@filter true
+                    previous / 60_000L != event.now.toInstant().toEpochMilli() / 60_000L
+                }
+                else -> false
+            }
+        }
+
+    /**
      * Validates action payloads before handing them to an app-side executor.
      * This method never performs network, storage, UI, or wallpaper side effects.
      */
