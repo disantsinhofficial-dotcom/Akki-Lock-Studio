@@ -44,6 +44,36 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun scheduledMatchingIncludesOnlyDueIntervalAndCronFlowsOncePerMinute() {
+        val interval = ProjectFlow("interval", "Every minute", trigger = FlowTriggerType.INTERVAL, triggerValue = "60000")
+        val cron = ProjectFlow("cron", "At seven", trigger = FlowTriggerType.CRON, triggerValue = "0 7 * * *")
+        val manual = ProjectFlow("manual", "Manual")
+        val nowMs = now.toInstant().toEpochMilli()
+        val flows = listOf(interval, cron, manual)
+
+        val firstTick = ProjectFlowRuntime.matchingScheduledFlows(flows, ProjectFlowRuntime.Event(now = now))
+        assertEquals(listOf(interval, cron), firstTick)
+
+        val sameMinute = ProjectFlowRuntime.matchingScheduledFlows(
+            flows,
+            ProjectFlowRuntime.Event(
+                now = now.plusSeconds(20),
+                lastTriggeredAtMs = mapOf("interval" to nowMs, "cron" to nowMs)
+            )
+        )
+        assertTrue(sameMinute.isEmpty())
+
+        val nextInterval = ProjectFlowRuntime.matchingScheduledFlows(
+            listOf(interval),
+            ProjectFlowRuntime.Event(
+                now = now.plusSeconds(60),
+                lastTriggeredAtMs = mapOf("interval" to nowMs)
+            )
+        )
+        assertEquals(listOf(interval), nextInterval)
+    }
+
+    @Test
     fun validatesActionsWithoutExecutingSideEffects() {
         assertTrue(ProjectFlowRuntime.validateActions(listOf(
             ProjectFlowAction("a", FlowActionType.SET_GLOBAL, target = "status", value = "ready"),
