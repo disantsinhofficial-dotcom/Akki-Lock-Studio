@@ -17,6 +17,18 @@ import android.view.MotionEvent
 import com.example.data.AnimationType
 import com.example.data.AnimationKeyframe
 import com.example.data.ProjectRuntime
+import com.example.data.ProjectFlow
+import com.example.data.ProjectFlowRuntime
+import com.example.data.ProjectFlowExecutor
+import com.example.data.ProjectFlowActionHost
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.io.File
 import android.content.Intent
@@ -36,6 +48,11 @@ class AkkiWallpaperService : WallpaperService() {
 
     inner class ProjectWallpaperEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
+        private val flowScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        private val flowAdapter = Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter<List<ProjectFlow>>(
+            Types.newParameterizedType(List::class.java, ProjectFlow::class.java)
+        )
+        private val forcedAnimationStartTimes = HashMap<String, Long>()
         private var visible = false
         private var surfaceReady = false
         private var startedAt = 0L
@@ -92,7 +109,65 @@ class AkkiWallpaperService : WallpaperService() {
             val mode = AnimationTriggerEngine.parse(layer.optString("animationTrigger", "ALWAYS"))
             val eventStart = triggerStartTimes[id]
             val interval = layer.optLong("animationIntervalMs", 60_000L).coerceAtLeast(1_000L)
-            return AnimationTriggerEngine.startTime(mode, startedAt, eventStart, now, interval)
+            return forcedAnimationStartTimes[id] ?: AnimationTriggerEngine.startTime(mode, startedAt, eventStart, now, interval)
+        }
+
+        private val flowActionHost = object : ProjectFlowActionHost {
+            override suspend fun readGlobal(name: String): String? =
+                projectGlobals(projectLayers())[name]?.toString()
+
+            override suspend fun writeGlobal(name: String, value: String) {
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                val globals = JSONArray(prefs.getString(KEY_GLOBALS, "[]") ?: "[]")
+                var found = false
+                for (index in 0 until globals.length()) {
+                    val item = globals.optJSONObject(index) ?: continue
+                    if (item.optString("name") == name) {
+                        item.put("value", value)
+                        item.put("formula", "")
+                        found = true
+                        break
+                    }
+                }
+                if (!found) globals.put(org.json.JSONObject().put("name", name).put("value", value).put("formula", ""))
+                prefs.edit().putString(KEY_GLOBALS, globals.toString()).apply()
+            }
+
+            override suspend fun setLayerVisibility(layerId: String, visible: Boolean) {
+                val layers = projectLayers()
+                for (index in 0 until layers.length()) {
+                    val layer = layers.optJSONObject(index) ?: continue
+                    if (layer.optString("id") == layerId) {
+                        layer.put("isHidden", !visible)
+                        break
+                    }
+                }
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAYERS, layers.toString()).apply()
+                handler.removeCallbacks(frame)
+                if (visible && surfaceReady) handler.post(frame)
+            }
+
+            override suspend fun startAnimation(layerId: String) {
+                forcedAnimationStartTimes[layerId] = android.os.SystemClock.uptimeMillis()
+                handler.removeCallbacks(frame)
+                if (visible && surfaceReady) handler.post(frame)
+            }
+        }
+
+        private fun executeTouchFlows(layerId: String) {
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val flows = runCatching {
+                flowAdapter.fromJson(prefs.getString(KEY_FLOWS, "[]") ?: "[]") ?: emptyList()
+            }.getOrDefault(emptyList())
+            val event = ProjectFlowRuntime.Event(
+                touchedLayerId = layerId,
+                globals = projectGlobals(projectLayers())
+            )
+            ProjectFlowRuntime.matchingFlows(flows, event).forEach { flow ->
+                flowScope.launch {
+                    ProjectFlowExecutor(flowActionHost).execute(flow)
+                }
+            }
         }
 
         private fun hasPendingTimedTriggers(): Boolean {
@@ -157,6 +232,8 @@ class AkkiWallpaperService : WallpaperService() {
             getSharedPreferences(PREFS, MODE_PRIVATE)
                 .unregisterOnSharedPreferenceChangeListener(projectPreferencesListener)
             runCatching { unregisterReceiver(unlockReceiver) }
+            flowScope.cancel()
+            forcedAnimationStartTimes.clear()
             triggerStartTimes.clear()
             gifMovies.clear()
             gifStartTimes.clear()
@@ -811,6 +888,7 @@ class AkkiWallpaperService : WallpaperService() {
                         designX, designY, x, y, x + w, y + h, rotation
                     )
                 ) continue
+                executeTouchFlows(layer.optString("id"))
                 when (layer.optString("touchAction", "NONE")) {
                     "OPEN_URL" -> runCatching {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(layer.optString("touchValue"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -854,6 +932,7 @@ class AkkiWallpaperService : WallpaperService() {
         const val PREFS = "akki_wallpaper_project"
         const val KEY_LAYERS = "active_layers_json"
         const val KEY_GLOBALS = "active_globals_json"
+        const val KEY_FLOWS = "active_flows_json"
         private const val KEY_BACKGROUND_ASSET = "background_asset"
         private const val KEY_BACKGROUND_COLOR = "background_color"
         private const val FRAME_INTERVAL_MS = 33L
