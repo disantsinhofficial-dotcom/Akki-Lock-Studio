@@ -23,7 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.wallpaper.AkkiMediaNotificationListener
-import com.example.example.wallpaper.AkkiWallpaperService
+import com.example.wallpaper.AkkiWallpaperService
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPurple
 
