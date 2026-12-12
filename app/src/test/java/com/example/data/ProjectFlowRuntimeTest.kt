@@ -37,7 +37,7 @@ class ProjectFlowRuntimeTest {
     fun cronSupportsListsRangesAndStepsInProvidedTimezone() {
         assertTrue(ProjectFlowRuntime.matchesCron("0 7 * * *", now))
         assertTrue(ProjectFlowRuntime.matchesCron("0,15,30,45 7 * 12 *", now))
-        assertTrue(ProjectFlowRuntime.matchesCron("*/15 7 1-20 12 5", now))
+        assertTrue(ProjectFlowRuntime.matchesCron("*/15 7 1-20 12 6", now))
         assertFalse(ProjectFlowRuntime.matchesCron("1 7 * * *", now))
         assertFalse(ProjectFlowRuntime.matchesCron("*/0 7 * * *", now))
         assertFalse(ProjectFlowRuntime.matchesCron("* * *", now))
