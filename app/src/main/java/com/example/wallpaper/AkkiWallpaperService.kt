@@ -672,14 +672,7 @@ class AkkiWallpaperService : WallpaperService() {
                             val title = prefs.getString(KEY_MUSIC_TITLE, "").orEmpty()
                             val artist = prefs.getString(KEY_MUSIC_ARTIST, "").orEmpty()
                             val playing = prefs.getBoolean(KEY_MUSIC_PLAYING, false)
-                            when {
-                                !available -> "♫ No media session"
-                                title.isNotBlank() && artist.isNotBlank() -> "$title — $artist"
-                                title.isNotBlank() -> title
-                                artist.isNotBlank() -> artist
-                                playing -> "♫ Playing"
-                                else -> "♫ Paused"
-                            }
+                            MusicMetadataFormatter.wallpaperLabel(title, artist, playing, available)
                         }
                         else -> {
                             val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
