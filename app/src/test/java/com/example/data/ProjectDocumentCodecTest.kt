@@ -46,4 +46,51 @@ class ProjectDocumentCodecTest {
             ProjectDocumentCodec.encode(document)
         }
     }
+
+    @Test
+    fun roundTripsAutomationFlowsAndTheirActions() {
+        val document = ProjectDocument(
+            flows = listOf(
+                ProjectFlow(
+                    id = "night-mode",
+                    name = "Night mode",
+                    enabled = true,
+                    trigger = FlowTriggerType.CRON,
+                    triggerValue = "0 22 * * *",
+                    actions = listOf(
+                        ProjectFlowAction("hide-clock", FlowActionType.SET_LAYER_VISIBILITY, "clock", "false"),
+                        ProjectFlowAction("wait", FlowActionType.DELAY, delayMs = 500L),
+                        ProjectFlowAction("set-mode", FlowActionType.SET_GLOBAL, "theme", "night")
+                    )
+                )
+            )
+        )
+
+        assertEquals(document, ProjectDocumentCodec.decode(ProjectDocumentCodec.encode(document)))
+    }
+
+    @Test
+    fun decodesLegacyProjectPayloadWithoutFlows() {
+        val decoded = ProjectDocumentCodec.decode(
+            """{"schemaVersion":1,"layers":[],"assets":[],"globals":[],"canvas":{"width":1080,"height":1920,"backgroundColor":"#FF000000","backgroundAssetPath":""}}"""
+        )
+
+        assertEquals(emptyList<ProjectFlow>(), decoded.flows)
+    }
+
+    @Test
+    fun rejectsDuplicateFlowActionIds() {
+        val duplicateActions = ProjectFlow(
+            id = "flow",
+            name = "Duplicate actions",
+            actions = listOf(
+                ProjectFlowAction("same", FlowActionType.SET_GLOBAL, "state", "one"),
+                ProjectFlowAction("same", FlowActionType.SET_GLOBAL, "state", "two")
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ProjectDocumentCodec.encode(ProjectDocument(flows = listOf(duplicateActions)))
+        }
+    }
 }
