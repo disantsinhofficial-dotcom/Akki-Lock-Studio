@@ -925,16 +925,25 @@ fun EditorScreen(
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_PATH -> AndroidView(factory = { SvgPathPreviewView(it, layer) }, update = { it.setLayer(layer) }, modifier = Modifier.fillMaxSize())
                                         LayerType.PROGRESS -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Box(
-                                                Modifier.fillMaxWidth()
-                                                    .height(layer.borderWidth.coerceIn(1f, 30f).dp)
-                                                    .background(layerColor(layer.borderColor), RoundedCornerShape(100.dp))
-                                            ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                                 Box(
-                                                    Modifier.fillMaxHeight()
-                                                        .fillMaxWidth(com.example.data.ProgressLayerStyle.fraction(layer.progressValue, layer.progressMax))
-                                                        .background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))
-                                                )
+                                                    Modifier.fillMaxWidth()
+                                                        .height(layer.borderWidth.coerceIn(1f, 30f).dp)
+                                                        .background(layerColor(layer.borderColor), RoundedCornerShape(100.dp))
+                                                ) {
+                                                    Box(
+                                                        Modifier.fillMaxHeight()
+                                                            .fillMaxWidth(com.example.data.ProgressLayerStyle.fraction(layer.progressValue, layer.progressMax))
+                                                            .background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))
+                                                    )
+                                                }
+                                                if (layer.progressShowPercentage) {
+                                                    Text(
+                                                        com.example.data.ProgressLayerStyle.percentageLabel(layer.progressValue, layer.progressMax),
+                                                        color = layerColor(layer.progressColor),
+                                                        fontSize = 12.sp
+                                                    )
+                                                }
                                             }
                                         }
                                         LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
@@ -2535,6 +2544,13 @@ fun EditorScreen(
                         onValueChange = { onUpdateLayer(selected.copy(borderWidth = it)) },
                         valueRange = 1f..30f
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = selected.progressShowPercentage,
+                            onCheckedChange = { onUpdateLayer(selected.copy(progressShowPercentage = it)) }
+                        )
+                        Text("Show percentage label", color = Color.White)
+                    }
                 }
                 if (selected.type == LayerType.MORPHING_TEXT) {
                     OutlinedTextField(value = selected.morphingCurveDegrees.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(morphingCurveDegrees = v.coerceIn(-180f, 180f))) } }, label = { Text("Curve angle (-180 to 180)") })
