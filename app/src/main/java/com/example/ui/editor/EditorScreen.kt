@@ -2366,6 +2366,41 @@ fun EditorScreen(
                 Slider(value = selected.shadowDx.coerceIn(-100f, 100f), onValueChange = { onUpdateLayer(selected.copy(shadowDx = it)) }, valueRange = -100f..100f)
                 Text("Shadow Y: ${selected.shadowDy.roundToInt()} px", color = Color.LightGray, fontSize = 11.sp)
                 Slider(value = selected.shadowDy.coerceIn(-100f, 100f), onValueChange = { onUpdateLayer(selected.copy(shadowDy = it)) }, valueRange = -100f..100f)
+                val shadowDistance = kotlin.math.sqrt(
+                    selected.shadowDx * selected.shadowDx + selected.shadowDy * selected.shadowDy
+                )
+                val shadowAngle = if (shadowDistance < 0.01f) 45f else
+                    ((Math.toDegrees(kotlin.math.atan2(selected.shadowDy, selected.shadowDx).toDouble()).toFloat() + 360f) % 360f)
+                val parsedShadowColor = runCatching { android.graphics.Color.parseColor(selected.shadowColor) }
+                    .getOrDefault(android.graphics.Color.BLACK)
+                val shadowOpacity = android.graphics.Color.alpha(parsedShadowColor) / 255f
+                Text("Shadow angle: ${shadowAngle.roundToInt()}°", color = Color.LightGray, fontSize = 11.sp)
+                Slider(
+                    value = shadowAngle.coerceIn(0f, 360f),
+                    onValueChange = { angle ->
+                        val radians = Math.toRadians(angle.toDouble())
+                        onUpdateLayer(selected.copy(
+                            shadowDx = kotlin.math.cos(radians).toFloat() * shadowDistance,
+                            shadowDy = kotlin.math.sin(radians).toFloat() * shadowDistance
+                        ))
+                    },
+                    valueRange = 0f..360f
+                )
+                Text("Shadow opacity: ${(shadowOpacity * 100).roundToInt()}%", color = Color.LightGray, fontSize = 11.sp)
+                Slider(
+                    value = shadowOpacity,
+                    onValueChange = { opacity ->
+                        val alpha = (opacity.coerceIn(0f, 1f) * 255).roundToInt()
+                        val color = android.graphics.Color.argb(
+                            alpha,
+                            android.graphics.Color.red(parsedShadowColor),
+                            android.graphics.Color.green(parsedShadowColor),
+                            android.graphics.Color.blue(parsedShadowColor)
+                        )
+                        onUpdateLayer(selected.copy(shadowColor = "#%08X".format(color)))
+                    },
+                    valueRange = 0f..1f
+                )
                 OutlinedTextField(value = selected.padding.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(padding = v.coerceAtLeast(0f))) } }, label = { Text("Padding") })
                 OutlinedTextField(value = selected.fontSize.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(fontSize = v.coerceIn(1f, 240f))) } }, label = { Text("Font size (sp)") })
                 OutlinedTextField(value = selected.blurRadius.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(blurRadius = v.coerceIn(0f, 100f))) } }, label = { Text("Blur radius") })
