@@ -13,4 +13,12 @@ object ProgressLayerStyle {
 
     fun percentageLabel(value: Float, maximum: Float): String =
         "${(fraction(value, maximum) * 100f).toInt()}%"
+
+    fun resolveValue(source: String, manualValue: Float, batteryLevel: Int?, maximum: Float): Float {
+        val raw = when (source.uppercase()) {
+            "BATTERY" -> batteryLevel?.coerceIn(0, 100)?.toFloat() ?: manualValue
+            else -> manualValue
+        }
+        return boundedValue(raw, maximum)
+    }
 }
