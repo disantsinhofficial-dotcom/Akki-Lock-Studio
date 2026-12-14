@@ -101,6 +101,12 @@ data class LayerModel(
     val progressMax: Float = 100f,
     val progressColor: String = "#FFBDBDBD",
     val progressShowPercentage: Boolean = false,
+    /** PERCENT displays 0–100%; VALUE displays the resolved value against progressMax. */
+    val progressDisplayMode: String = "PERCENT",
+    val progressPrefix: String = "",
+    val progressSuffix: String = "",
+    /** Decimal places used by VALUE display; percentages remain whole numbers by default. */
+    val progressPrecision: Int = 0,
     val progressStyle: String = "LINEAR",
     val progressSource: String = "MANUAL",
     val progressStartAngle: Float = -90f,
