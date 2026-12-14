@@ -27,6 +27,13 @@ class ProgressLayerStyleTest {
         assertEquals(1f, ProgressLayerStyle.resolveValue("BATTERY", 20f, 73, 1f), 0f)
     }
 
+    @Test fun liveStorageAndMemorySourcesResolveAndFallbackSafely() {
+        assertEquals(64f, ProgressLayerStyle.resolveValue("STORAGE", 10f, null, 100f, 64, null), 0f)
+        assertEquals(82f, ProgressLayerStyle.resolveValue("MEMORY", 10f, null, 100f, null, 82), 0f)
+        assertEquals(10f, ProgressLayerStyle.resolveValue("STORAGE", 10f, null, 100f, null, null), 0f)
+        assertEquals(10f, ProgressLayerStyle.resolveValue("MEMORY", 10f, null, 100f, null, null), 0f)
+    }
+
     @Test fun labelAndBoundedValueUseSameClampedFraction() {
         assertEquals("50%", ProgressLayerStyle.percentageLabel(5f, 10f))
         assertEquals(10f, ProgressLayerStyle.boundedValue(50f, 10f), 0f)
