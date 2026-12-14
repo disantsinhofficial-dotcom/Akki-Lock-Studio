@@ -2506,9 +2506,15 @@ fun EditorScreen(
                 if (selected.type == LayerType.PROGRESS) {
                     Text("PROGRESS COMPONENT", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text("Value source", color = Color.LightGray, fontSize = 11.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = selected.progressSource == "MANUAL", onClick = { onUpdateLayer(selected.copy(progressSource = "MANUAL")) }, label = { Text("Manual") })
-                        FilterChip(selected = selected.progressSource == "BATTERY", onClick = { onUpdateLayer(selected.copy(progressSource = "BATTERY", progressMax = 100f)) }, label = { Text("Battery %") })
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = selected.progressSource == "MANUAL", onClick = { onUpdateLayer(selected.copy(progressSource = "MANUAL")) }, label = { Text("Manual") })
+                            FilterChip(selected = selected.progressSource == "BATTERY", onClick = { onUpdateLayer(selected.copy(progressSource = "BATTERY", progressMax = 100f)) }, label = { Text("Battery %") })
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = selected.progressSource == "STORAGE", onClick = { onUpdateLayer(selected.copy(progressSource = "STORAGE", progressMax = 100f)) }, label = { Text("Storage used") })
+                            FilterChip(selected = selected.progressSource == "MEMORY", onClick = { onUpdateLayer(selected.copy(progressSource = "MEMORY", progressMax = 100f)) }, label = { Text("Memory used") })
+                        }
                     }
                     Text("Display style", color = Color.LightGray, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
