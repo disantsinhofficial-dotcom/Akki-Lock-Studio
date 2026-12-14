@@ -18,6 +18,11 @@ data class SavedTextEffectPreset(
     val shadowDx: Float,
     val shadowDy: Float
 ) {
+    fun renamed(newName: String): SavedTextEffectPreset =
+        copy(name = newName.trim().also { require(it.isNotEmpty()) })
+
+    fun duplicate(newName: String): SavedTextEffectPreset = renamed(newName)
+
     fun applyTo(layer: LayerModel): LayerModel = layer.copy(
         gradientStart = gradientStart,
         gradientEnd = gradientEnd,
