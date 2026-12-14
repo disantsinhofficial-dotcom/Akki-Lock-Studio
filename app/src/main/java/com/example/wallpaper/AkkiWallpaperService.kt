@@ -720,7 +720,19 @@ class AkkiWallpaperService : WallpaperService() {
                     val maxValue = rawMaxValue.takeIf { it.isFinite() && it > 0f } ?: 1f
                     val formulaValue = layer.optString("formula", "").takeIf { it.isNotBlank() }
                         ?.let { ProjectRuntime.evaluateFormula(it, globals) }?.toFloat()
-                    val value = (formulaValue ?: layer.optDouble("progressValue", 0.0).toFloat()).coerceIn(0f, maxValue)
+                    val batteryLevel = if (layer.optString("progressSource", "MANUAL") == "BATTERY") {
+                        val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        val level = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                        val scale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+                        if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+                    } else null
+                    val liveValue = com.example.data.ProgressLayerStyle.resolveValue(
+                        layer.optString("progressSource", "MANUAL"),
+                        layer.optDouble("progressValue", 0.0).toFloat(),
+                        batteryLevel,
+                        maxValue
+                    )
+                    val value = (formulaValue?.toFloat() ?: liveValue).coerceIn(0f, maxValue)
                     val progressColor = parseColor(layer.optString("progressColor", layer.optString("colorHex", "#FFBDBDBD")))
                     val trackColor = parseColor(layer.optString("borderColor", "#55333333"))
                     val stroke = layer.optDouble("borderWidth", 6.0).toFloat().coerceAtLeast(1f)
