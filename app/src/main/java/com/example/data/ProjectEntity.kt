@@ -101,6 +101,7 @@ data class LayerModel(
     val progressMax: Float = 100f,
     val progressColor: String = "#FFBDBDBD",
     val progressShowPercentage: Boolean = false,
+    val progressStyle: String = "LINEAR",
     val groupOrientation: String = "OVERLAP",
     val groupSpacing: Float = 8f,
     val animationReverse: Boolean = false,
