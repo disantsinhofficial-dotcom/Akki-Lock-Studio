@@ -565,7 +565,7 @@ fun EditorScreen(
             val imported = com.example.data.SavedTextEffectPresetCodec.decode(json)
             require(imported.isNotEmpty()) { "No valid text effect presets found in this file" }
             val beforeCount = savedTextPresets.size
-            val merged = (savedTextPresets + imported).distinctBy { it.name.lowercase() }
+            val merged = com.example.data.mergeTextEffectPresets(savedTextPresets, imported)
             val addedCount = merged.size - beforeCount
             persistTextPresets(merged)
             android.widget.Toast.makeText(context, "Imported $addedCount new text preset(s)", android.widget.Toast.LENGTH_SHORT).show()
