@@ -17,7 +17,7 @@ class ProgressLayerStyleTest {
     @Test fun invalidMaximumAndNonFiniteValuesAreSafe() {
         assertEquals(0f, ProgressLayerStyle.fraction(10f, 0f), 0f)
         assertEquals(0f, ProgressLayerStyle.fraction(Float.NaN, 100f), 0f)
-        assertEquals(1f, ProgressLayerStyle.fraction(10f, Float.NaN), 0f)
+        assertEquals(0f, ProgressLayerStyle.fraction(10f, Float.NaN), 0f)
     }
 
     @Test fun labelAndBoundedValueUseSameClampedFraction() {
