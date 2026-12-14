@@ -72,6 +72,17 @@ class SavedTextEffectPresetsTest {
         assertEquals(expected, actual)
     }
 
+    @Test fun renameAndDuplicateKeepAllEffectValues() {
+        val original = SavedTextEffectPreset.capture("Original", layer())
+        val renamed = original.renamed("  Updated  ")
+        val duplicated = original.duplicate("Copy")
+
+        assertEquals("Updated", renamed.name)
+        assertEquals("Copy", duplicated.name)
+        assertEquals(original.copy(name = "Updated"), renamed)
+        assertEquals(original.copy(name = "Copy"), duplicated)
+    }
+
     @Test fun codecIgnoresMalformedPayloadAndCaptureRejectsBlankName() {
         assertTrue(SavedTextEffectPresetCodec.decode("not-json").isEmpty())
         try {
