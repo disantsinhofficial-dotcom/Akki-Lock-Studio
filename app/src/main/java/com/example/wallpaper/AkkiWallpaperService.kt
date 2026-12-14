@@ -784,8 +784,16 @@ class AkkiWallpaperService : WallpaperService() {
                         paint.color = progressColor
                         paint.textAlign = Paint.Align.CENTER
                         paint.textSize = (animatedBounds.height() * 0.28f).coerceIn(10f, 24f)
+                        val label = com.example.data.ProgressLayerStyle.displayLabel(
+                            value,
+                            maxValue,
+                            layer.optString("progressDisplayMode", "PERCENT"),
+                            layer.optString("progressPrefix", ""),
+                            layer.optString("progressSuffix", ""),
+                            layer.optInt("progressPrecision", 0)
+                        )
                         canvas.drawText(
-                            com.example.data.ProgressLayerStyle.percentageLabel(value, maxValue),
+                            label,
                             animatedBounds.centerX(),
                             animatedBounds.bottom - paint.textSize * 0.15f,
                             paint
