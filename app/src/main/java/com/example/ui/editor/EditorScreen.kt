@@ -344,6 +344,7 @@ fun EditorScreen(
             .edit().putString("saved_components", com.example.data.SavedComponentCodec.encode(updated)).apply()
     }
     var textPresetName by remember { mutableStateOf("") }
+    var textPresetSearchQuery by remember { mutableStateOf("") }
     var savedTextPresets by remember {
         mutableStateOf(com.example.data.SavedTextEffectPresetCodec.decode(
             context.getSharedPreferences("akki_text_effect_presets", Context.MODE_PRIVATE)
@@ -2360,10 +2361,27 @@ fun EditorScreen(
                         Text("Import")
                     }
                 }
+                if (savedTextPresets.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = textPresetSearchQuery,
+                        onValueChange = { textPresetSearchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Search saved text presets") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+                    )
+                }
+                val matchingTextPresets = savedTextPresets.withIndex().filter {
+                    it.value.name.contains(textPresetSearchQuery.trim(), ignoreCase = true)
+                }
                 if (savedTextPresets.isEmpty()) {
                     Text("No custom presets saved yet.", color = Color.LightGray, fontSize = 11.sp)
+                } else if (matchingTextPresets.isEmpty()) {
+                    Text("No presets match your search.", color = Color.LightGray, fontSize = 11.sp)
                 } else {
-                    savedTextPresets.forEachIndexed { index, preset ->
+                    matchingTextPresets.forEach { indexedPreset ->
+                        val index = indexedPreset.index
+                        val preset = indexedPreset.value
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(preset.name, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
                             TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
