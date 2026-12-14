@@ -549,6 +549,28 @@ fun EditorScreen(
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Import failed", android.widget.Toast.LENGTH_LONG).show() }
     }
 
+    val exportTextPresets = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                output.write(com.example.data.SavedTextEffectPresetCodec.encode(savedTextPresets).toByteArray(Charsets.UTF_8))
+            } ?: error("Unable to write preset file")
+            android.widget.Toast.makeText(context, "Text effect presets exported", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Export failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+    val importTextPresets = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("Unable to read preset file")
+            val imported = com.example.data.SavedTextEffectPresetCodec.decode(json)
+            require(imported.isNotEmpty()) { "No valid text effect presets found in this file" }
+            val beforeCount = savedTextPresets.size
+            val merged = (savedTextPresets + imported).distinctBy { it.name.lowercase() }
+            val addedCount = merged.size - beforeCount
+            persistTextPresets(merged)
+            android.widget.Toast.makeText(context, "Imported $addedCount new text preset(s)", android.widget.Toast.LENGTH_SHORT).show()
+        }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Import failed", android.widget.Toast.LENGTH_LONG).show() }
+    }
+
     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val targetLayer = layers.firstOrNull { it.id == selectedId }
         if (uri != null && targetLayer != null) runCatching {
@@ -2323,6 +2345,19 @@ fun EditorScreen(
                     TextButton(onClick = { textPresetName = ""; showSaveTextPresetDialog = true }) {
                         Icon(Icons.Default.Save, contentDescription = null)
                         Text("Save current")
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { exportTextPresets.launch("akki-text-effect-presets.json") }) {
+                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                        Text("Export")
+                    }
+                    TextButton(onClick = { importTextPresets.launch(arrayOf("application/json", "text/*")) }) {
+                        Icon(Icons.Default.FileUpload, contentDescription = null)
+                        Text("Import")
                     }
                 }
                 if (savedTextPresets.isEmpty()) {
