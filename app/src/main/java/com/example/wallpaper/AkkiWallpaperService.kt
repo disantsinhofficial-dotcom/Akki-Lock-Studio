@@ -716,7 +716,8 @@ class AkkiWallpaperService : WallpaperService() {
                     }
                 }
                 "PROGRESS" -> {
-                    val maxValue = layer.optDouble("progressMax", 100.0).toFloat().coerceAtLeast(0.001f)
+                    val rawMaxValue = layer.optDouble("progressMax", 100.0).toFloat()
+                    val maxValue = rawMaxValue.takeIf { it.isFinite() && it > 0f } ?: 1f
                     val formulaValue = layer.optString("formula", "").takeIf { it.isNotBlank() }
                         ?.let { ProjectRuntime.evaluateFormula(it, globals) }?.toFloat()
                     val value = (formulaValue ?: layer.optDouble("progressValue", 0.0).toFloat()).coerceIn(0f, maxValue)
@@ -731,7 +732,7 @@ class AkkiWallpaperService : WallpaperService() {
                     canvas.drawLine(animatedBounds.left, centerY, animatedBounds.right, centerY, paint)
                     paint.color = progressColor
                     canvas.drawLine(animatedBounds.left, centerY,
-                        animatedBounds.left + animatedBounds.width() * (value / maxValue), centerY, paint)
+                        animatedBounds.left + animatedBounds.width() * com.example.data.ProgressLayerStyle.fraction(value, maxValue), centerY, paint)
                     paint.style = Paint.Style.FILL
                 }
                 "ICON" -> {
