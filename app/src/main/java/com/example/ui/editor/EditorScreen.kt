@@ -2548,6 +2548,24 @@ fun EditorScreen(
                         onValueChange = { onUpdateLayer(selected.copy(borderWidth = it)) },
                         valueRange = 1f..30f
                     )
+                    if (selected.progressStyle == "RADIAL") {
+                        Text("Start angle: ${selected.progressStartAngle.roundToInt()}°", color = Color.LightGray, fontSize = 11.sp)
+                        Slider(
+                            value = selected.progressStartAngle.coerceIn(-180f, 180f),
+                            onValueChange = { onUpdateLayer(selected.copy(progressStartAngle = it)) },
+                            valueRange = -180f..180f
+                        )
+                        Text("Arc range: ${selected.progressSweepAngle.roundToInt()}°", color = Color.LightGray, fontSize = 11.sp)
+                        Slider(
+                            value = selected.progressSweepAngle.coerceIn(30f, 360f),
+                            onValueChange = { onUpdateLayer(selected.copy(progressSweepAngle = it)) },
+                            valueRange = 30f..360f
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = selected.progressClockwise, onCheckedChange = { onUpdateLayer(selected.copy(progressClockwise = it)) })
+                            Text("Clockwise direction", color = Color.White)
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = selected.progressShowPercentage,
