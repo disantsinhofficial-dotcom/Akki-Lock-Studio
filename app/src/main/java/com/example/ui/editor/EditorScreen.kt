@@ -924,7 +924,7 @@ fun EditorScreen(
                                         LayerType.SHAPE_RECT -> Box(Modifier.fillMaxSize().background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_PATH -> AndroidView(factory = { SvgPathPreviewView(it, layer) }, update = { it.setLayer(layer) }, modifier = Modifier.fillMaxSize())
-                                        LayerType.PROGRESS -> Box(Modifier.fillMaxSize().background(Color(0xFF777777), RoundedCornerShape(100.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth((layer.progressValue / layer.progressMax.coerceAtLeast(1f)).coerceIn(0f, 1f)).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))) }
+                                        LayerType.PROGRESS -> Box(Modifier.fillMaxSize().background(Color(0xFF777777), RoundedCornerShape(100.dp))) { Box(Modifier.fillMaxHeight().fillMaxWidth(com.example.data.ProgressLayerStyle.fraction(layer.progressValue, layer.progressMax)).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))) }
                                         LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
                                         LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
                                         LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
