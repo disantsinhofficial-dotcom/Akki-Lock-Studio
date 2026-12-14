@@ -102,6 +102,7 @@ data class LayerModel(
     val progressColor: String = "#FFBDBDBD",
     val progressShowPercentage: Boolean = false,
     val progressStyle: String = "LINEAR",
+    val progressSource: String = "MANUAL",
     val progressStartAngle: Float = -90f,
     val progressSweepAngle: Float = 360f,
     val progressClockwise: Boolean = true,
