@@ -20,6 +20,13 @@ class ProgressLayerStyleTest {
         assertEquals(0f, ProgressLayerStyle.fraction(10f, Float.NaN), 0f)
     }
 
+    @Test fun liveBatterySourceUsesCurrentPercentageAndFallsBackSafely() {
+        assertEquals(73f, ProgressLayerStyle.resolveValue("BATTERY", 20f, 73, 100f), 0f)
+        assertEquals(20f, ProgressLayerStyle.resolveValue("BATTERY", 20f, null, 100f), 0f)
+        assertEquals(20f, ProgressLayerStyle.resolveValue("MANUAL", 20f, 99, 100f), 0f)
+        assertEquals(1f, ProgressLayerStyle.resolveValue("BATTERY", 20f, 73, 1f), 0f)
+    }
+
     @Test fun labelAndBoundedValueUseSameClampedFraction() {
         assertEquals("50%", ProgressLayerStyle.percentageLabel(5f, 10f))
         assertEquals(10f, ProgressLayerStyle.boundedValue(50f, 10f), 0f)
