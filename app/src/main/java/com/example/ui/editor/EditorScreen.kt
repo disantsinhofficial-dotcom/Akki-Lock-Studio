@@ -2505,12 +2505,17 @@ fun EditorScreen(
                 }
                 if (selected.type == LayerType.PROGRESS) {
                     Text("PROGRESS COMPONENT", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Value source", color = Color.LightGray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selected.progressSource == "MANUAL", onClick = { onUpdateLayer(selected.copy(progressSource = "MANUAL")) }, label = { Text("Manual") })
+                        FilterChip(selected = selected.progressSource == "BATTERY", onClick = { onUpdateLayer(selected.copy(progressSource = "BATTERY", progressMax = 100f)) }, label = { Text("Battery %") })
+                    }
                     Text("Display style", color = Color.LightGray, fontSize = 11.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = selected.progressStyle == "LINEAR", onClick = { onUpdateLayer(selected.copy(progressStyle = "LINEAR")) }, label = { Text("Linear") })
                         FilterChip(selected = selected.progressStyle == "RADIAL", onClick = { onUpdateLayer(selected.copy(progressStyle = "RADIAL")) }, label = { Text("Circular") })
                     }
-                    OutlinedTextField(
+                    if (selected.progressSource == "MANUAL") OutlinedTextField(
                         value = selected.progressValue.toString(),
                         onValueChange = { raw -> raw.toFloatOrNull()?.takeIf { it.isFinite() }?.let { value ->
                             onUpdateLayer(selected.copy(progressValue = value.coerceIn(0f, selected.progressMax.takeIf { it.isFinite() && it > 0f } ?: 1f)))
