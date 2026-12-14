@@ -1,0 +1,27 @@
+package com.example.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ProgressLayerStyleTest {
+    @Test fun fractionClampsBelowAndAboveRange() {
+        assertEquals(0f, ProgressLayerStyle.fraction(-5f, 100f), 0f)
+        assertEquals(1f, ProgressLayerStyle.fraction(120f, 100f), 0f)
+    }
+
+    @Test fun fractionSupportsArbitraryMaximum() {
+        assertEquals(0.25f, ProgressLayerStyle.fraction(25f, 100f), 0.0001f)
+        assertEquals(0.75f, ProgressLayerStyle.fraction(15f, 20f), 0.0001f)
+    }
+
+    @Test fun invalidMaximumAndNonFiniteValuesAreSafe() {
+        assertEquals(0f, ProgressLayerStyle.fraction(10f, 0f), 0f)
+        assertEquals(0f, ProgressLayerStyle.fraction(Float.NaN, 100f), 0f)
+        assertEquals(1f, ProgressLayerStyle.fraction(10f, Float.NaN), 0f)
+    }
+
+    @Test fun labelAndBoundedValueUseSameClampedFraction() {
+        assertEquals("50%", ProgressLayerStyle.percentageLabel(5f, 10f))
+        assertEquals(10f, ProgressLayerStyle.boundedValue(50f, 10f), 0f)
+    }
+}
