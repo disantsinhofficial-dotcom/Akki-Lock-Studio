@@ -720,17 +720,30 @@ class AkkiWallpaperService : WallpaperService() {
                     val maxValue = rawMaxValue.takeIf { it.isFinite() && it > 0f } ?: 1f
                     val formulaValue = layer.optString("formula", "").takeIf { it.isNotBlank() }
                         ?.let { ProjectRuntime.evaluateFormula(it, globals) }?.toFloat()
-                    val batteryLevel = if (layer.optString("progressSource", "MANUAL") == "BATTERY") {
+                    val progressSource = layer.optString("progressSource", "MANUAL")
+                    val batteryLevel = if (progressSource == "BATTERY") {
                         val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                         val level = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
                         val scale = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
                         if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
                     } else null
+                    val storageUsage = if (progressSource == "STORAGE") runCatching {
+                        val stat = android.os.StatFs(filesDir.absolutePath)
+                        val total = stat.totalBytes
+                        if (total > 0L) (((total - stat.availableBytes).toDouble() / total) * 100.0).toInt().coerceIn(0, 100) else null
+                    }.getOrNull() else null
+                    val memoryUsage = if (progressSource == "MEMORY") runCatching {
+                        val info = android.app.ActivityManager.MemoryInfo()
+                        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(info)
+                        if (info.totalMem > 0L) (((info.totalMem - info.availMem).toDouble() / info.totalMem) * 100.0).toInt().coerceIn(0, 100) else null
+                    }.getOrNull() else null
                     val liveValue = com.example.data.ProgressLayerStyle.resolveValue(
-                        layer.optString("progressSource", "MANUAL"),
+                        progressSource,
                         layer.optDouble("progressValue", 0.0).toFloat(),
                         batteryLevel,
-                        maxValue
+                        maxValue,
+                        storageUsage,
+                        memoryUsage
                     )
                     val value = (formulaValue?.toFloat() ?: liveValue).coerceIn(0f, maxValue)
                     val progressColor = parseColor(layer.optString("progressColor", layer.optString("colorHex", "#FFBDBDBD")))
