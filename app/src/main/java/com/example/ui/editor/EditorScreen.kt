@@ -328,6 +328,9 @@ fun EditorScreen(
         else if (!granted) android.widget.Toast.makeText(context, "Calendar access is needed to show upcoming events.", android.widget.Toast.LENGTH_LONG).show()
         pendingCalendarLayer = null
     }
+    var showRenameTextPresetDialog by remember { mutableStateOf(false) }
+    var renameTextPresetIndex by remember { mutableIntStateOf(-1) }
+    var renameTextPresetName by remember { mutableStateOf("") }
     var showSaveTextPresetDialog by remember { mutableStateOf(false) }
     var savedComponents by remember {
         mutableStateOf(com.example.data.SavedComponentCodec.decode(
@@ -2329,6 +2332,20 @@ fun EditorScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(preset.name, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
                             TextButton(onClick = { onUpdateLayer(preset.applyTo(selected)) }) { Text("Apply") }
+                            TextButton(onClick = {
+                                renameTextPresetIndex = index
+                                renameTextPresetName = preset.name
+                                showRenameTextPresetDialog = true
+                            }) { Text("Rename") }
+                            TextButton(onClick = {
+                                var copyName = "${preset.name} Copy"
+                                var suffix = 2
+                                while (savedTextPresets.any { it.name.equals(copyName, ignoreCase = true) }) {
+                                    copyName = "${preset.name} Copy $suffix"
+                                    suffix++
+                                }
+                                persistTextPresets(savedTextPresets + preset.duplicate(copyName))
+                            }) { Text("Duplicate") }
                             IconButton(onClick = { persistTextPresets(savedTextPresets.filterIndexed { i, _ -> i != index }) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete preset", tint = Color(0xFFFF8A80))
                             }
@@ -2571,6 +2588,42 @@ fun EditorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSaveAnimationPresetDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRenameTextPresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameTextPresetDialog = false },
+            title = { Text("Rename Text Effect Preset") },
+            text = {
+                OutlinedTextField(
+                    value = renameTextPresetName,
+                    onValueChange = { renameTextPresetName = it },
+                    label = { Text("Preset name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleanName = renameTextPresetName.trim()
+                    if (cleanName.isNotEmpty() && renameTextPresetIndex in savedTextPresets.indices) {
+                        val collision = savedTextPresets.withIndex().any { (i, item) ->
+                            i != renameTextPresetIndex && item.name.equals(cleanName, ignoreCase = true)
+                        }
+                        if (!collision) {
+                            persistTextPresets(savedTextPresets.mapIndexed { i, item ->
+                                if (i == renameTextPresetIndex) item.renamed(cleanName) else item
+                            })
+                            showRenameTextPresetDialog = false
+                        } else {
+                            android.widget.Toast.makeText(context, "A preset with this name already exists", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }, enabled = renameTextPresetName.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameTextPresetDialog = false }) { Text("Cancel") }
             }
         )
     }
