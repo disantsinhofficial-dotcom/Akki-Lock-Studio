@@ -739,9 +739,12 @@ class AkkiWallpaperService : WallpaperService() {
                             animatedBounds.left + insetX + diameter,
                             animatedBounds.top + insetY + diameter
                         )
-                        canvas.drawArc(arcBounds, 0f, 360f, false, paint)
+                        val startAngle = layer.optDouble("progressStartAngle", -90.0).toFloat().coerceIn(-180f, 180f)
+                        val sweepAngle = layer.optDouble("progressSweepAngle", 360.0).toFloat().coerceIn(30f, 360f)
+                        val direction = if (layer.optBoolean("progressClockwise", true)) 1f else -1f
+                        canvas.drawArc(arcBounds, startAngle, direction * sweepAngle, false, paint)
                         paint.color = progressColor
-                        canvas.drawArc(arcBounds, -90f, 360f * fraction, false, paint)
+                        canvas.drawArc(arcBounds, startAngle, direction * sweepAngle * fraction, false, paint)
                     } else {
                         val centerY = animatedBounds.centerY()
                         canvas.drawLine(animatedBounds.left, centerY, animatedBounds.right, centerY, paint)
