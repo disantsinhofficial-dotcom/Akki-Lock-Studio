@@ -935,13 +935,13 @@ fun EditorScreen(
                                                     drawArc(layerColor(layer.borderColor), -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                                                     drawArc(layerColor(layer.progressColor), -90f, 360f * fraction, false, topLeft, arcSize, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                                                 }
-                                                if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.percentageLabel(layer.progressValue, layer.progressMax), color = layerColor(layer.progressColor), fontSize = 12.sp)
+                                                if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.displayLabel(layer.progressValue, layer.progressMax, layer.progressDisplayMode, layer.progressPrefix, layer.progressSuffix, layer.progressPrecision), color = layerColor(layer.progressColor), fontSize = 12.sp)
                                             } else {
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                                     Box(Modifier.fillMaxWidth().height(layer.borderWidth.coerceIn(1f, 30f).dp).background(layerColor(layer.borderColor), RoundedCornerShape(100.dp))) {
                                                         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp)))
                                                     }
-                                                    if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.percentageLabel(layer.progressValue, layer.progressMax), color = layerColor(layer.progressColor), fontSize = 12.sp)
+                                                    if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.displayLabel(layer.progressValue, layer.progressMax, layer.progressDisplayMode, layer.progressPrefix, layer.progressSuffix, layer.progressPrecision), color = layerColor(layer.progressColor), fontSize = 12.sp)
                                                 }
                                             }
                                         }
@@ -2582,7 +2582,43 @@ fun EditorScreen(
                             checked = selected.progressShowPercentage,
                             onCheckedChange = { onUpdateLayer(selected.copy(progressShowPercentage = it)) }
                         )
-                        Text("Show percentage label", color = Color.White)
+                        Text("Show value label", color = Color.White)
+                    }
+                    Text("Label format", color = Color.LightGray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = selected.progressDisplayMode != "VALUE",
+                            onClick = { onUpdateLayer(selected.copy(progressDisplayMode = "PERCENT")) },
+                            label = { Text("Percentage") }
+                        )
+                        FilterChip(
+                            selected = selected.progressDisplayMode == "VALUE",
+                            onClick = { onUpdateLayer(selected.copy(progressDisplayMode = "VALUE")) },
+                            label = { Text("Actual value") }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = selected.progressPrefix,
+                        onValueChange = { onUpdateLayer(selected.copy(progressPrefix = it.take(24))) },
+                        label = { Text("Label prefix") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = selected.progressSuffix,
+                        onValueChange = { onUpdateLayer(selected.copy(progressSuffix = it.take(24))) },
+                        label = { Text("Label suffix") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    if (selected.progressDisplayMode == "VALUE") {
+                        Text("Decimal places: ${selected.progressPrecision.coerceIn(0, 3)}", color = Color.LightGray, fontSize = 11.sp)
+                        Slider(
+                            value = selected.progressPrecision.coerceIn(0, 3).toFloat(),
+                            onValueChange = { onUpdateLayer(selected.copy(progressPrecision = it.toInt())) },
+                            valueRange = 0f..3f,
+                            steps = 2
+                        )
                     }
                 }
                 if (selected.type == LayerType.MORPHING_TEXT) {
