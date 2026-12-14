@@ -734,6 +734,21 @@ class AkkiWallpaperService : WallpaperService() {
                     canvas.drawLine(animatedBounds.left, centerY,
                         animatedBounds.left + animatedBounds.width() * com.example.data.ProgressLayerStyle.fraction(value, maxValue), centerY, paint)
                     paint.style = Paint.Style.FILL
+                    if (layer.optBoolean("progressShowPercentage", false)) {
+                        val previousAlign = paint.textAlign
+                        val previousSize = paint.textSize
+                        paint.color = progressColor
+                        paint.textAlign = Paint.Align.CENTER
+                        paint.textSize = (animatedBounds.height() * 0.28f).coerceIn(10f, 24f)
+                        canvas.drawText(
+                            com.example.data.ProgressLayerStyle.percentageLabel(value, maxValue),
+                            animatedBounds.centerX(),
+                            animatedBounds.bottom - paint.textSize * 0.15f,
+                            paint
+                        )
+                        paint.textAlign = previousAlign
+                        paint.textSize = previousSize
+                    }
                 }
                 "ICON" -> {
                     paint.textSize = layer.optDouble("fontSize", 32.0).toFloat()
