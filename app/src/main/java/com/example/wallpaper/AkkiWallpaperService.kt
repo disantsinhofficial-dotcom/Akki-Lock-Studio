@@ -724,15 +724,31 @@ class AkkiWallpaperService : WallpaperService() {
                     val progressColor = parseColor(layer.optString("progressColor", layer.optString("colorHex", "#FFBDBDBD")))
                     val trackColor = parseColor(layer.optString("borderColor", "#55333333"))
                     val stroke = layer.optDouble("borderWidth", 6.0).toFloat().coerceAtLeast(1f)
-                    val centerY = animatedBounds.centerY()
+                    val fraction = com.example.data.ProgressLayerStyle.fraction(value, maxValue)
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = stroke
                     paint.strokeCap = Paint.Cap.ROUND
                     paint.color = trackColor
-                    canvas.drawLine(animatedBounds.left, centerY, animatedBounds.right, centerY, paint)
-                    paint.color = progressColor
-                    canvas.drawLine(animatedBounds.left, centerY,
-                        animatedBounds.left + animatedBounds.width() * com.example.data.ProgressLayerStyle.fraction(value, maxValue), centerY, paint)
+                    if (layer.optString("progressStyle", "LINEAR") == "RADIAL") {
+                        val diameter = (minOf(animatedBounds.width(), animatedBounds.height()) - stroke).coerceAtLeast(1f)
+                        val insetX = (animatedBounds.width() - diameter) / 2f
+                        val insetY = (animatedBounds.height() - diameter) / 2f
+                        val arcBounds = RectF(
+                            animatedBounds.left + insetX,
+                            animatedBounds.top + insetY,
+                            animatedBounds.left + insetX + diameter,
+                            animatedBounds.top + insetY + diameter
+                        )
+                        canvas.drawArc(arcBounds, 0f, 360f, false, paint)
+                        paint.color = progressColor
+                        canvas.drawArc(arcBounds, -90f, 360f * fraction, false, paint)
+                    } else {
+                        val centerY = animatedBounds.centerY()
+                        canvas.drawLine(animatedBounds.left, centerY, animatedBounds.right, centerY, paint)
+                        paint.color = progressColor
+                        canvas.drawLine(animatedBounds.left, centerY,
+                            animatedBounds.left + animatedBounds.width() * fraction, centerY, paint)
+                    }
                     paint.style = Paint.Style.FILL
                     if (layer.optBoolean("progressShowPercentage", false)) {
                         val previousAlign = paint.textAlign
