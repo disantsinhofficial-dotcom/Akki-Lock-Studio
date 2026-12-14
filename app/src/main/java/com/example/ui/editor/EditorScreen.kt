@@ -2483,7 +2483,47 @@ fun EditorScreen(
                     Checkbox(checked = selected.animationReverse, onCheckedChange = { onUpdateLayer(selected.copy(animationReverse = it)) })
                     Text("Reverse animation", color = Color.White)
                 }
-                OutlinedTextField(value = selected.progressValue.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(progressValue = v.coerceIn(0f, selected.progressMax))) } }, label = { Text("Progress value") })
+                if (selected.type == LayerType.PROGRESS) {
+                    Text("PROGRESS COMPONENT", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    OutlinedTextField(
+                        value = selected.progressValue.toString(),
+                        onValueChange = { raw -> raw.toFloatOrNull()?.takeIf { it.isFinite() }?.let { value ->
+                            onUpdateLayer(selected.copy(progressValue = value.coerceIn(0f, selected.progressMax.takeIf { it.isFinite() && it > 0f } ?: 1f)))
+                        } },
+                        label = { Text("Progress value") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = selected.progressMax.toString(),
+                        onValueChange = { raw -> raw.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }?.let { maximum ->
+                            onUpdateLayer(selected.copy(progressMax = maximum, progressValue = selected.progressValue.coerceIn(0f, maximum)))
+                        } },
+                        label = { Text("Maximum value") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = selected.progressColor,
+                        onValueChange = { onUpdateLayer(selected.copy(progressColor = it)) },
+                        label = { Text("Progress color (#AARRGGBB)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = selected.borderColor,
+                        onValueChange = { onUpdateLayer(selected.copy(borderColor = it)) },
+                        label = { Text("Track color (#AARRGGBB)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Text("Track thickness: ${selected.borderWidth.coerceAtLeast(1f).roundToInt()} px", color = Color.LightGray, fontSize = 11.sp)
+                    Slider(
+                        value = selected.borderWidth.coerceIn(1f, 30f),
+                        onValueChange = { onUpdateLayer(selected.copy(borderWidth = it)) },
+                        valueRange = 1f..30f
+                    )
+                }
                 if (selected.type == LayerType.MORPHING_TEXT) {
                     OutlinedTextField(value = selected.morphingCurveDegrees.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(morphingCurveDegrees = v.coerceIn(-180f, 180f))) } }, label = { Text("Curve angle (-180 to 180)") })
                     Row(verticalAlignment = Alignment.CenterVertically) {
