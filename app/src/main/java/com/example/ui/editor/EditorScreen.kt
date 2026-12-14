@@ -925,24 +925,23 @@ fun EditorScreen(
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_PATH -> AndroidView(factory = { SvgPathPreviewView(it, layer) }, update = { it.setLayer(layer) }, modifier = Modifier.fillMaxSize())
                                         LayerType.PROGRESS -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                                Box(
-                                                    Modifier.fillMaxWidth()
-                                                        .height(layer.borderWidth.coerceIn(1f, 30f).dp)
-                                                        .background(layerColor(layer.borderColor), RoundedCornerShape(100.dp))
-                                                ) {
-                                                    Box(
-                                                        Modifier.fillMaxHeight()
-                                                            .fillMaxWidth(com.example.data.ProgressLayerStyle.fraction(layer.progressValue, layer.progressMax))
-                                                            .background(layerColor(layer.progressColor), RoundedCornerShape(100.dp))
-                                                    )
+                                            val fraction = com.example.data.ProgressLayerStyle.fraction(layer.progressValue, layer.progressMax)
+                                            if (layer.progressStyle == "RADIAL") {
+                                                Canvas(Modifier.fillMaxSize()) {
+                                                    val stroke = layer.borderWidth.coerceIn(1f, 30f).dp.toPx()
+                                                    val diameter = size.minDimension - stroke
+                                                    val topLeft = androidx.compose.ui.geometry.Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                                                    val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
+                                                    drawArc(layerColor(layer.borderColor), -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                                                    drawArc(layerColor(layer.progressColor), -90f, 360f * fraction, false, topLeft, arcSize, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                                                 }
-                                                if (layer.progressShowPercentage) {
-                                                    Text(
-                                                        com.example.data.ProgressLayerStyle.percentageLabel(layer.progressValue, layer.progressMax),
-                                                        color = layerColor(layer.progressColor),
-                                                        fontSize = 12.sp
-                                                    )
+                                                if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.percentageLabel(layer.progressValue, layer.progressMax), color = layerColor(layer.progressColor), fontSize = 12.sp)
+                                            } else {
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                                    Box(Modifier.fillMaxWidth().height(layer.borderWidth.coerceIn(1f, 30f).dp).background(layerColor(layer.borderColor), RoundedCornerShape(100.dp))) {
+                                                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp)))
+                                                    }
+                                                    if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.percentageLabel(layer.progressValue, layer.progressMax), color = layerColor(layer.progressColor), fontSize = 12.sp)
                                                 }
                                             }
                                         }
@@ -2506,6 +2505,11 @@ fun EditorScreen(
                 }
                 if (selected.type == LayerType.PROGRESS) {
                     Text("PROGRESS COMPONENT", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Display style", color = Color.LightGray, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selected.progressStyle == "LINEAR", onClick = { onUpdateLayer(selected.copy(progressStyle = "LINEAR")) }, label = { Text("Linear") })
+                        FilterChip(selected = selected.progressStyle == "RADIAL", onClick = { onUpdateLayer(selected.copy(progressStyle = "RADIAL")) }, label = { Text("Circular") })
+                    }
                     OutlinedTextField(
                         value = selected.progressValue.toString(),
                         onValueChange = { raw -> raw.toFloatOrNull()?.takeIf { it.isFinite() }?.let { value ->
