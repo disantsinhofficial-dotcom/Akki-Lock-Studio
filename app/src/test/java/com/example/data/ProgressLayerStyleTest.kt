@@ -34,6 +34,30 @@ class ProgressLayerStyleTest {
         assertEquals(10f, ProgressLayerStyle.resolveValue("MEMORY", 10f, null, 100f, null, null), 0f)
     }
 
+    @Test fun displayLabelSupportsPercentAndValueModes() {
+        assertEquals("50%", ProgressLayerStyle.displayLabel(25f, 50f))
+        assertEquals("25", ProgressLayerStyle.displayLabel(25f, 50f, mode = "VALUE"))
+    }
+
+    @Test fun displayLabelAppliesPrefixSuffixAndPrecision() {
+        assertEquals("Used: 12.35 GB", ProgressLayerStyle.displayLabel(
+            12.345f, 100f, mode = "VALUE", prefix = "Used: ", suffix = " GB", precision = 2
+        ))
+        assertEquals("Battery 73%", ProgressLayerStyle.displayLabel(
+            73f, 100f, prefix = "Battery ", suffix = "%"
+        ))
+    }
+
+    @Test fun displayLabelClampsPrecisionAndUnsafeValues() {
+        assertEquals("0.000", ProgressLayerStyle.displayLabel(
+            Float.NaN, 100f, mode = "VALUE", precision = 9
+        ))
+        assertEquals("100.0", ProgressLayerStyle.displayLabel(
+            150f, 100f, mode = "VALUE", precision = 1
+        ))
+        assertEquals("0%", ProgressLayerStyle.displayLabel(50f, 0f))
+    }
+
     @Test fun labelAndBoundedValueUseSameClampedFraction() {
         assertEquals("50%", ProgressLayerStyle.percentageLabel(5f, 10f))
         assertEquals(10f, ProgressLayerStyle.boundedValue(50f, 10f), 0f)
