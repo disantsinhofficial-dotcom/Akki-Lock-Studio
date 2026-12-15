@@ -208,4 +208,34 @@ class ProjectBundleCodecTest {
     }
 
 
+    @Test
+    fun importPreservesExistingAssetFilesAndUsesCollisionSafePaths() {
+        val root = Files.createTempDirectory("akki-bundle-collision-source").toFile()
+        val destination = Files.createTempDirectory("akki-bundle-collision-import").toFile()
+        try {
+            val source = File(root, "wall.png").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val document = ProjectDocument(
+                layers = listOf(LayerModel(id = "image", name = "Image", type = LayerType.IMAGE, assetPath = source.absolutePath))
+            )
+            val archive = ByteArrayOutputStream()
+            ProjectBundleCodec.write(document, root, archive)
+
+            val assetId = "asset_" + java.security.MessageDigest.getInstance("SHA-256")
+                .digest(source.canonicalPath.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }.take(16)
+            val existing = File(destination, "${assetId}.png").apply { writeBytes(byteArrayOf(9, 9, 9)) }
+
+            val restored = ProjectBundleCodec.read(ByteArrayInputStream(archive.toByteArray()), destination)
+            val imported = File(restored.layers.single().assetPath)
+
+            assertTrue(existing.readBytes().contentEquals(byteArrayOf(9, 9, 9)))
+            assertTrue(imported.isFile)
+            assertTrue(imported.canonicalFile != existing.canonicalFile)
+            assertTrue(imported.readBytes().contentEquals(source.readBytes()))
+        } finally {
+            root.deleteRecursively()
+            destination.deleteRecursively()
+        }
+    }
+
 }
