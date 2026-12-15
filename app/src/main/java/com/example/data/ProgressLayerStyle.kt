@@ -28,14 +28,17 @@ object ProgressLayerStyle {
         suffix: String = "",
         precision: Int = 0
     ): String {
-        val safeMaximum = maximum.takeIf { it.isFinite() && it > 0f } ?: 1f
-        val safeValue = boundedValue(value, safeMaximum)
+        val validMaximum = maximum.isFinite() && maximum > 0f
+        val safeMaximum = if (validMaximum) maximum else 1f
+        val safeValue = if (validMaximum) boundedValue(value, safeMaximum) else 0f
         val body = if (mode.equals("VALUE", ignoreCase = true)) {
             String.format(Locale.ROOT, "%.${precision.coerceIn(0, 3)}f", safeValue)
         } else {
-            percentageLabel(safeValue, safeMaximum)
+            percentageLabel(value, maximum)
         }
-        return prefix + body + suffix
+        // Percentage text already contains "%"; don't duplicate it when callers also set suffix.
+        val formattedSuffix = if (suffix.isNotEmpty() && body.endsWith(suffix)) "" else suffix
+        return prefix + body + formattedSuffix
     }
 
     fun resolveValue(
