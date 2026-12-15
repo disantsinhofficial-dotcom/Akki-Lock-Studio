@@ -190,6 +190,9 @@ object AssetLibraryRepository {
     ): RenameResult {
         require(currentFile.isFile) { "Asset to replace no longer exists" }
         require(replacementFile.isFile) { "Replacement image does not exist" }
+        require(currentFile.canonicalFile != replacementFile.canonicalFile) {
+            "Choose a different file to replace this asset"
+        }
         val format = ImageAssetValidator.detectFormat(replacementFile)
             ?: error("Replacement must be a valid PNG, JPEG, WEBP, or GIF")
         val oldPath = currentFile.canonicalPath
@@ -200,18 +203,28 @@ object AssetLibraryRepository {
         val destination = File(directory, "${currentFile.nameWithoutExtension}.${format.extension}")
         val staging = File(directory, ".replace_${System.nanoTime()}.part")
         val backup = File(directory, ".backup_${System.nanoTime()}.part")
-        require(destination == currentFile.canonicalFile || !destination.exists()) {
+        require(destination.canonicalFile == currentFile.canonicalFile || !destination.exists()) {
             "An asset with the replacement format already exists"
         }
+        var backupContainsOriginal = false
         try {
             replacementFile.copyTo(staging, overwrite = false)
             require(ImageAssetValidator.detectFormat(staging) == format) { "Replacement validation failed" }
             if (destination.canonicalFile == currentFile.canonicalFile) {
                 check(currentFile.renameTo(backup)) { "Unable to stage the original asset" }
+                backupContainsOriginal = true
                 if (!staging.renameTo(destination)) {
-                    backup.renameTo(currentFile)
-                    error("Unable to install replacement asset")
+                    if (backup.renameTo(currentFile)) backupContainsOriginal = false
+                    error(
+                        if (backupContainsOriginal) {
+                            "Unable to install replacement; original asset preserved at ${backup.name}"
+                        } else {
+                            "Unable to install replacement; original asset was restored"
+                        }
+                    )
                 }
+                // If cleanup fails, retain the backup rather than risking loss of the original.
+                if (backup.delete()) backupContainsOriginal = false
             } else {
                 check(staging.renameTo(destination)) { "Unable to install replacement asset" }
                 check(currentFile.delete()) {
@@ -221,7 +234,7 @@ object AssetLibraryRepository {
             }
         } finally {
             staging.delete()
-            backup.delete()
+            if (!backupContainsOriginal) backup.delete()
             if (replacementFile.exists()) replacementFile.delete()
         }
         val newPath = destination.canonicalPath
