@@ -1014,7 +1014,7 @@ fun EditorScreen(
                                                 }
                                             }
                                         }
-                                        LayerType.ICON -> Icon(Icons.Default.Star, contentDescription = layer.name, tint = layerColor(layer.colorHex), modifier = Modifier.fillMaxSize().padding(8.dp))
+                                        LayerType.ICON -> Text(layer.textContent.ifBlank { "★" }, color = layerColor(layer.colorHex), fontSize = layer.fontSize.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxSize())
                                         LayerType.GROUP_OVERLAP -> Box(Modifier.fillMaxSize().border(1.dp, Color.LightGray, RoundedCornerShape(4.dp)))
                                         LayerType.GROUP_STACK -> Column(Modifier.fillMaxSize()) { Text("Stack group", color = Color.White, fontSize = 10.sp) }
                                         LayerType.WEATHER -> WeatherLayerPreview(layer)
