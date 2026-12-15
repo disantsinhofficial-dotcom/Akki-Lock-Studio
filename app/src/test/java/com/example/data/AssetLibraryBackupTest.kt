@@ -135,4 +135,25 @@ class AssetLibraryBackupTest {
         }
     }
 
+    @Test fun restoreRejectsOversizedExpandedAssetWithoutLeavingPartialFile() {
+        val target = Files.createTempDirectory("asset-backup-oversized").toFile()
+        try {
+            val archive = ByteArrayOutputStream()
+            ZipOutputStream(archive).use { zip ->
+                zip.putNextEntry(ZipEntry("oversized.png"))
+                val chunk = ByteArray(64 * 1024)
+                repeat((32 * 1024 * 1024 / chunk.size) + 1) { zip.write(chunk) }
+                zip.closeEntry()
+            }
+
+            org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+                AssetLibraryBackup.restoreBackup(ByteArrayInputStream(archive.toByteArray()), target)
+            }
+            assertFalse(File(target, "oversized.png").exists())
+            assertTrue(target.listFiles().orEmpty().none { it.name.startsWith(".restore_") })
+        } finally {
+            target.deleteRecursively()
+        }
+    }
+
 }
