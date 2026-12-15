@@ -348,6 +348,7 @@ fun EditorScreen(
     var renameAsset by remember { mutableStateOf<File?>(null) }
     var renameAssetName by remember { mutableStateOf("") }
     var replaceAsset by remember { mutableStateOf<File?>(null) }
+    var repairMissingAsset by remember { mutableStateOf<File?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showFontLibrary by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
@@ -560,6 +561,25 @@ fun EditorScreen(
             android.widget.Toast.makeText(context, "Asset replaced", android.widget.Toast.LENGTH_SHORT).show()
         }.onFailure { android.widget.Toast.makeText(context, it.message ?: "Replace failed", android.widget.Toast.LENGTH_LONG).show() }
         replaceAsset = null
+    }
+    val repairMissingAssetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val missing = repairMissingAsset
+        if (uri != null && missing != null) runCatching {
+            val imported = importValidatedImageAsset(context, uri, "repaired")
+            val result = com.example.data.AssetLibraryRepository.repairMissing(missing, imported, layers, backgroundAssetPath)
+            onReplaceLayers(result.layers)
+            if (result.backgroundAssetPath != backgroundAssetPath) {
+                backgroundAssetPath = result.backgroundAssetPath
+                onUpdateCanvas(canvas.copy(backgroundAssetPath = backgroundAssetPath))
+                wallpaperPrefs.edit().putString("background_asset", backgroundAssetPath).apply()
+            }
+            assetRefresh++
+            selectedAssetPath = null
+            android.widget.Toast.makeText(context, "Missing asset references repaired", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure {
+            android.widget.Toast.makeText(context, it.message ?: "Asset repair failed", android.widget.Toast.LENGTH_LONG).show()
+        }
+        repairMissingAsset = null
     }
     val assetPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) runCatching {
@@ -1330,6 +1350,12 @@ fun EditorScreen(
                                         }) {
                                             Icon(if (asset.file.absolutePath in favoriteAssetPaths) Icons.Default.Star else Icons.Default.StarBorder,
                                                 "Toggle favorite", tint = Color(0xFFFFD166))
+                                        }
+                                        if (asset.isMissing) {
+                                            IconButton(onClick = {
+                                                repairMissingAsset = asset.file
+                                                repairMissingAssetPicker.launch(arrayOf("image/*"))
+                                            }) { Icon(Icons.Default.Build, "Repair missing asset", tint = Color(0xFFFFD166)) }
                                         }
                                         IconButton(onClick = { selectedAssetPath = asset.file.absolutePath }) {
                                             Icon(Icons.Default.Info, "Asset details", tint = Color(0xFF80CBC4))
