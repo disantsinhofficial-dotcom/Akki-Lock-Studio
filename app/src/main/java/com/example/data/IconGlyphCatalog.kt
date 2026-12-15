@@ -29,6 +29,7 @@ object IconGlyphCatalog {
         IconGlyph("Next", "»"),
         IconGlyph("Previous", "«"),
         IconGlyph("Battery", "▰"),
+        IconGlyph("Clock", "◷"),
         IconGlyph("Wi-Fi", "⌁"),
         IconGlyph("Bluetooth", "ᛒ"),
         IconGlyph("Camera", "▧"),
