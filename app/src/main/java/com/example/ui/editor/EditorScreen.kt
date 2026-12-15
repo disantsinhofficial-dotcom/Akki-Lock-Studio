@@ -1259,6 +1259,21 @@ fun EditorScreen(
                                     showDuplicateAssets = true
                                 }) { Text("Find duplicates", color = Color(0xFF80CBC4), fontSize = 9.sp) }
                                 TextButton(onClick = {
+                                    val visibleValidPaths = displayedAssetItems.filter { !it.isMissing && it.format != null }.map { it.file.absolutePath }.toSet()
+                                    selectedAssetPaths = if (visibleValidPaths.isNotEmpty() && visibleValidPaths.all { it in selectedAssetPaths }) {
+                                        selectedAssetPaths - visibleValidPaths
+                                    } else {
+                                        selectedAssetPaths + visibleValidPaths
+                                    }
+                                }) {
+                                    Text(
+                                        if (displayedAssetItems.filter { !it.isMissing && it.format != null }.isNotEmpty() &&
+                                            displayedAssetItems.filter { !it.isMissing && it.format != null }.all { it.file.absolutePath in selectedAssetPaths }
+                                        ) "Deselect visible" else "Select visible",
+                                        color = Color(0xFF80CBC4), fontSize = 9.sp
+                                    )
+                                }
+                                TextButton(onClick = {
                                     selectedAssetPaths = if (selectedAssetPaths.isNotEmpty()) emptySet()
                                     else displayedAssetItems.filter { !it.isMissing && it.format != null && it.usageCount == 0 }.map { it.file.absolutePath }.toSet()
                                 }) { Text(if (selectedAssetPaths.isEmpty()) "Select unused" else "Clear", color = Color(0xFF80CBC4), fontSize = 9.sp) }
