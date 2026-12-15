@@ -112,6 +112,29 @@ class AssetLibraryRepositoryTest {
             assertTrue(AssetLibraryRepository.list(directory, layers, "").any { it.isMissing && it.usageCount == 1 })
         } finally { directory.deleteRecursively() }
     }
+    @Test fun repairMissingRelinksAllLayerAndBackgroundReferencesAndUpdatesGifType() {
+        val directory = Files.createTempDirectory("asset-library-repair").toFile()
+        try {
+            val missing = File(directory, "lost.png")
+            val replacement = File(directory, "recovered.gif").apply {
+                writeBytes("GIF89a123456".toByteArray())
+            }
+            val layers = listOf(
+                LayerModel(id = "1", name = "Image", type = LayerType.IMAGE, assetPath = missing.absolutePath),
+                LayerModel(id = "2", name = "Image copy", type = LayerType.IMAGE, assetPath = missing.absolutePath),
+                LayerModel(id = "3", name = "Unrelated", type = LayerType.IMAGE, assetPath = "")
+            )
+
+            val result = AssetLibraryRepository.repairMissing(missing, replacement, layers, missing.absolutePath)
+
+            assertEquals(2, result.layers.count { it.assetPath == replacement.canonicalPath && it.type == LayerType.GIF })
+            assertEquals("", result.layers.last().assetPath)
+            assertEquals(replacement.canonicalPath, result.backgroundAssetPath)
+            assertTrue(replacement.isFile)
+            assertFalse(missing.exists())
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun replaceRejectsUsingTheCurrentAssetAsItsOwnReplacement() {
         val directory = Files.createTempDirectory("asset-library-self-replace").toFile()
         try {
