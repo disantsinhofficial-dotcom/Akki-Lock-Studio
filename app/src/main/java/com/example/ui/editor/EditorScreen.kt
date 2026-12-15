@@ -1027,11 +1027,12 @@ fun EditorScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Storage \${assetStorageStats.formattedSize}", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                                Text("\${assetStorageStats.totalFiles} files", color = Color.LightGray, fontSize = 9.sp)
-                                Text("\${assetStorageStats.animatedGifs} GIFs", color = Color(0xFF80CBC4), fontSize = 9.sp)
+                                Text("Storage ${assetStorageStats.formattedSize}", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                Text("${assetStorageStats.validImages} valid", color = Color.LightGray, fontSize = 9.sp)
+                                Text("${assetStorageStats.totalFiles} files", color = Color.LightGray, fontSize = 9.sp)
+                                Text("${assetStorageStats.animatedGifs} GIFs", color = Color(0xFF80CBC4), fontSize = 9.sp)
                                 if (assetStorageStats.invalidFiles > 0) {
-                                    Text("\${assetStorageStats.invalidFiles} invalid", color = Color(0xFFFF8A80), fontSize = 9.sp)
+                                    Text("${assetStorageStats.invalidFiles} invalid", color = Color(0xFFFF8A80), fontSize = 9.sp)
                                 }
                             }
                             val collectionPaths = if (activeAssetCollection == "All assets") null else collectionMembers(activeAssetCollection)
