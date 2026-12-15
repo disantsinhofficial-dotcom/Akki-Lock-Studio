@@ -76,6 +76,52 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 
+/**
+ * Mirrors the live source sampling used by the wallpaper renderer so the editor preview
+ * reflects battery, storage and memory progress instead of always showing the manual value.
+ */
+@Composable
+private fun ProgressLayerPreviewValue(layer: LayerModel): Float {
+    val context = LocalContext.current
+    var value by remember(layer.id, layer.progressSource, layer.progressValue, layer.progressMax) {
+        mutableStateOf(
+            com.example.data.ProgressLayerStyle.resolveValue(
+                "MANUAL", layer.progressValue, null, layer.progressMax
+            )
+        )
+    }
+    LaunchedEffect(layer.id, layer.progressSource, layer.progressValue, layer.progressMax) {
+        while (true) {
+            val batteryLevel = if (layer.progressSource == "BATTERY") runCatching {
+                val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+            }.getOrNull() else null
+            val storageUsage = if (layer.progressSource == "STORAGE") runCatching {
+                val stat = android.os.StatFs(context.filesDir.absolutePath)
+                val total = stat.totalBytes
+                if (total > 0L) (((total - stat.availableBytes).toDouble() / total) * 100.0).toInt().coerceIn(0, 100) else null
+            }.getOrNull() else null
+            val memoryUsage = if (layer.progressSource == "MEMORY") runCatching {
+                val info = android.app.ActivityManager.MemoryInfo()
+                (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(info)
+                if (info.totalMem > 0L) (((info.totalMem - info.availMem).toDouble() / info.totalMem) * 100.0).toInt().coerceIn(0, 100) else null
+            }.getOrNull() else null
+            value = com.example.data.ProgressLayerStyle.resolveValue(
+                layer.progressSource,
+                layer.progressValue,
+                batteryLevel,
+                layer.progressMax,
+                storageUsage,
+                memoryUsage
+            )
+            delay(1_000)
+        }
+    }
+    return value
+}
+
 @Composable
 private fun CalendarLayerPreview(layer: LayerModel) {
     val context = LocalContext.current
@@ -925,7 +971,8 @@ fun EditorScreen(
                                         LayerType.SHAPE_CIRCLE -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(100)).background(layerColor(layer.colorHex)))
                                         LayerType.SHAPE_PATH -> AndroidView(factory = { SvgPathPreviewView(it, layer) }, update = { it.setLayer(layer) }, modifier = Modifier.fillMaxSize())
                                         LayerType.PROGRESS -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            val fraction = com.example.data.ProgressLayerStyle.fraction(layer.progressValue, layer.progressMax)
+                                            val previewValue = ProgressLayerPreviewValue(layer)
+                                            val fraction = com.example.data.ProgressLayerStyle.fraction(previewValue, layer.progressMax)
                                             if (layer.progressStyle == "RADIAL") {
                                                 Canvas(Modifier.fillMaxSize()) {
                                                     val stroke = layer.borderWidth.coerceIn(1f, 30f).dp.toPx()
@@ -935,13 +982,13 @@ fun EditorScreen(
                                                     drawArc(layerColor(layer.borderColor), -90f, 360f, false, topLeft, arcSize, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                                                     drawArc(layerColor(layer.progressColor), -90f, 360f * fraction, false, topLeft, arcSize, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                                                 }
-                                                if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.displayLabel(layer.progressValue, layer.progressMax, layer.progressDisplayMode, layer.progressPrefix, layer.progressSuffix, layer.progressPrecision), color = layerColor(layer.progressColor), fontSize = 12.sp)
+                                                if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.displayLabel(previewValue, layer.progressMax, layer.progressDisplayMode, layer.progressPrefix, layer.progressSuffix, layer.progressPrecision), color = layerColor(layer.progressColor), fontSize = 12.sp)
                                             } else {
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                                     Box(Modifier.fillMaxWidth().height(layer.borderWidth.coerceIn(1f, 30f).dp).background(layerColor(layer.borderColor), RoundedCornerShape(100.dp))) {
                                                         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(layerColor(layer.progressColor), RoundedCornerShape(100.dp)))
                                                     }
-                                                    if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.displayLabel(layer.progressValue, layer.progressMax, layer.progressDisplayMode, layer.progressPrefix, layer.progressSuffix, layer.progressPrecision), color = layerColor(layer.progressColor), fontSize = 12.sp)
+                                                    if (layer.progressShowPercentage) Text(com.example.data.ProgressLayerStyle.displayLabel(previewValue, layer.progressMax, layer.progressDisplayMode, layer.progressPrefix, layer.progressSuffix, layer.progressPrecision), color = layerColor(layer.progressColor), fontSize = 12.sp)
                                                 }
                                             }
                                         }
