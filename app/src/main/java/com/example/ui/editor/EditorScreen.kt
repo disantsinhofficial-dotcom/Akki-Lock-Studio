@@ -350,6 +350,8 @@ fun EditorScreen(
     var replaceAsset by remember { mutableStateOf<File?>(null) }
     var repairMissingAsset by remember { mutableStateOf<File?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showIconGlyphPicker by remember { mutableStateOf(false) }
+    var pendingIconLayer by remember { mutableStateOf<LayerModel?>(null) }
     var showFontLibrary by remember { mutableStateOf(false) }
     var showLayers by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -2327,6 +2329,40 @@ fun EditorScreen(
             confirmButton = { TextButton(onClick = { showDuplicateAssets = false }) { Text("Done") } }
         )
     }
+    if (showIconGlyphPicker && pendingIconLayer != null) {
+        AlertDialog(
+            onDismissRequest = { showIconGlyphPicker = false; pendingIconLayer = null },
+            title = { Text("Choose Icon") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    com.example.data.IconGlyphCatalog.entries.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { item ->
+                                OutlinedButton(
+                                    onClick = {
+                                        val layer = pendingIconLayer ?: return@OutlinedButton
+                                        onAddLayer(layer.copy(name = item.label, textContent = item.glyph))
+                                        pendingIconLayer = null
+                                        showIconGlyphPicker = false
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(item.glyph, fontSize = 22.sp)
+                                        Text(item.label, fontSize = 9.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showIconGlyphPicker = false; pendingIconLayer = null }) { Text("Cancel") } }
+        )
+    }
+
     if (showProperties && selected != null) {
         AlertDialog(onDismissRequest = { showProperties = false }, title = { Text("Object Properties") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3062,6 +3098,12 @@ fun EditorScreen(
                                         }
                                         if (option.requiresAssetPicker) {
                                             assetPicker.launch(arrayOf("image/*"))
+                                            showAddDialog = false
+                                            return@clickable
+                                        }
+                                        if (option.type == LayerType.ICON) {
+                                            pendingIconLayer = option.createLayer(System.nanoTime().toString())
+                                            showIconGlyphPicker = true
                                             showAddDialog = false
                                             return@clickable
                                         }
