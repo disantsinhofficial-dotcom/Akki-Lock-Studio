@@ -112,4 +112,18 @@ class AssetLibraryRepositoryTest {
             assertTrue(AssetLibraryRepository.list(directory, layers, "").any { it.isMissing && it.usageCount == 1 })
         } finally { directory.deleteRecursively() }
     }
+    @Test fun replaceRejectsUsingTheCurrentAssetAsItsOwnReplacement() {
+        val directory = Files.createTempDirectory("asset-library-self-replace").toFile()
+        try {
+            val original = pngFile(directory, "picture.png")
+            val originalBytes = original.readBytes()
+            assertThrows(IllegalArgumentException::class.java) {
+                AssetLibraryRepository.replace(original, original, emptyList(), "")
+            }
+            assertTrue(original.isFile)
+            assertTrue(original.readBytes().contentEquals(originalBytes))
+            assertTrue(directory.listFiles().orEmpty().none { it.name.startsWith(".backup_") || it.name.startsWith(".replace_") })
+        } finally { directory.deleteRecursively() }
+    }
+
 }
