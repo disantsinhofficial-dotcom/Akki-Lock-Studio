@@ -1239,7 +1239,15 @@ fun EditorScreen(
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${displayedAssetItems.size} asset(s) · ${favoriteAssetPaths.size} favorite(s)", color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                val selectedAssetItems = displayedAssetItems.filter { it.file.absolutePath in selectedAssetPaths }
+                                val selectedAssetBytes = selectedAssetItems.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+                                Text(
+                                    if (selectedAssetItems.isEmpty()) "${displayedAssetItems.size} asset(s) · ${favoriteAssetPaths.size} favorite(s)"
+                                    else "${selectedAssetItems.size} selected · " + android.text.format.Formatter.formatShortFileSize(context, selectedAssetBytes),
+                                    color = if (selectedAssetItems.isEmpty()) Color.LightGray else Color(0xFF80CBC4),
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 TextButton(onClick = { assetBackupPicker.launch("Akki-Assets-Backup.zip") }) {
                                     Text("Backup", color = Color(0xFF80CBC4), fontSize = 9.sp)
                                 }
