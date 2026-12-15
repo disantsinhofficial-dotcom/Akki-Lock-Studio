@@ -249,6 +249,38 @@ object AssetLibraryRepository {
         return RenameResult(destination, updatedLayers, updatedBackground)
     }
 
+    /** Relink every layer/background reference to a missing asset using a validated imported replacement. */
+    fun repairMissing(
+        missingFile: File,
+        replacementFile: File,
+        layers: List<LayerModel>,
+        backgroundAssetPath: String
+    ): RenameResult {
+        require(!missingFile.exists()) { "This asset is no longer missing" }
+        require(replacementFile.isFile) { "Replacement image does not exist" }
+        val format = ImageAssetValidator.detectFormat(replacementFile)
+            ?: error("Replacement must be a valid PNG, JPEG, WEBP, or GIF")
+        val directory = replacementFile.parentFile?.canonicalFile
+            ?: error("Replacement asset folder is unavailable")
+        require(missingFile.parentFile?.canonicalFile == directory) {
+            "Replacement must be imported into the app asset folder"
+        }
+        val oldPath = canonicalOrOriginal(missingFile.path)
+        require(referenceCounts(layers, backgroundAssetPath)[oldPath].orZero() > 0) {
+            "This missing asset is no longer referenced by the project"
+        }
+        val newPath = replacementFile.canonicalPath
+        val updatedLayers = layers.map { layer ->
+            if (layer.assetPath.isNotBlank() && canonicalOrOriginal(layer.assetPath) == oldPath) {
+                layer.copy(assetPath = newPath, type = if (format.animated) LayerType.GIF else LayerType.IMAGE)
+            } else layer
+        }
+        val updatedBackground = if (backgroundAssetPath.isNotBlank() &&
+            canonicalOrOriginal(backgroundAssetPath) == oldPath
+        ) newPath else backgroundAssetPath
+        return RenameResult(replacementFile, updatedLayers, updatedBackground)
+    }
+
     private fun referenceCounts(layers: List<LayerModel>, backgroundAssetPath: String): Map<String, Int> {
         val counts = mutableMapOf<String, Int>()
         layers.mapNotNull { it.assetPath.takeIf(String::isNotBlank) }.forEach { path ->
