@@ -2,6 +2,7 @@ package com.example.data
 
 import java.io.File
 import java.io.InputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -12,6 +13,9 @@ import java.util.zip.ZipOutputStream
  * Archive entries are flat filenames only; restore never extracts arbitrary paths.
  */
 object AssetLibraryBackup {
+    private const val MAX_RESTORE_ENTRY_BYTES = ImageAssetValidator.MAX_IMAGE_BYTES
+    private const val MAX_RESTORE_TOTAL_BYTES = 128L * 1024L * 1024L
+
     data class RestoreResult(val restored: Int, val skipped: Int)
 
     fun writeBackup(directory: File, output: OutputStream): Int {
@@ -66,6 +70,7 @@ object AssetLibraryBackup {
         val root = directory.canonicalFile
         var restored = 0
         var skipped = 0
+        var totalUncompressedBytes = 0L
         ZipInputStream(input).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -86,13 +91,30 @@ object AssetLibraryBackup {
                 }
                 val staging = File(root, ".restore_${System.nanoTime()}.part")
                 try {
-                    staging.outputStream().use { output -> zip.copyTo(output) }
+                    staging.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var entryBytes = 0L
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            entryBytes += count
+                            totalUncompressedBytes += count
+                            if (entryBytes > MAX_RESTORE_ENTRY_BYTES ||
+                                totalUncompressedBytes > MAX_RESTORE_TOTAL_BYTES
+                            ) {
+                                throw IOException("Asset backup exceeds the restore size limit")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
                     if (ImageAssetValidator.detectFormat(staging) == null) {
                         skipped++
                         continue
                     }
                     val target = uniqueDestination(destination)
                     if (staging.renameTo(target)) restored++ else skipped++
+                } catch (_: IOException) {
+                    skipped++
                 } finally {
                     staging.delete()
                     zip.closeEntry()
