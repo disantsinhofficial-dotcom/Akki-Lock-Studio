@@ -2251,7 +2251,27 @@ fun EditorScreen(
                 else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${duplicateAssetGroups.size} duplicate group(s) found. Files are not deleted automatically.")
                     duplicateAssetGroups.forEachIndexed { index, group ->
-                        Text("${index + 1}. " + group.joinToString(" · ") { it.name }, fontSize = 12.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("${index + 1}. " + group.joinToString(" · ") { it.name }, fontSize = 12.sp)
+                            val removable = group.drop(1).count { asset ->
+                                com.example.data.AssetLibraryRepository.canDelete(asset, layers, backgroundAssetPath)
+                            }
+                            TextButton(
+                                enabled = removable > 0,
+                                onClick = {
+                                    val deleted = group.drop(1).count { asset ->
+                                        runCatching {
+                                            com.example.data.AssetLibraryRepository.deleteUnused(asset, layers, backgroundAssetPath)
+                                        }.getOrDefault(false)
+                                    }
+                                    assetRefresh++
+                                    duplicateAssetGroups = com.example.data.AssetLibraryRepository.findDuplicates(File(context.filesDir, "project_assets"))
+                                    android.widget.Toast.makeText(context, "Removed $deleted unused duplicate(s); referenced files were kept", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            ) {
+                                Text("Remove $removable unused copy/copies", color = if (removable > 0) Color(0xFFFF8A80) else Color.Gray, fontSize = 10.sp)
+                            }
+                        }
                     }
                 }
             },
