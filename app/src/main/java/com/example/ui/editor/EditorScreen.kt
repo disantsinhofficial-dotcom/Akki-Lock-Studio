@@ -1018,6 +1018,22 @@ fun EditorScreen(
                                     assetSearch, assetFilter, assetSort
                                 )
                             }
+                            val assetStorageStats = remember(assetRefresh) {
+                                com.example.data.AssetLibraryRepository.storageStats(File(context.filesDir, "project_assets"))
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF202632)).padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Storage \${assetStorageStats.formattedSize}", color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                Text("\${assetStorageStats.totalFiles} files", color = Color.LightGray, fontSize = 9.sp)
+                                Text("\${assetStorageStats.animatedGifs} GIFs", color = Color(0xFF80CBC4), fontSize = 9.sp)
+                                if (assetStorageStats.invalidFiles > 0) {
+                                    Text("\${assetStorageStats.invalidFiles} invalid", color = Color(0xFFFF8A80), fontSize = 9.sp)
+                                }
+                            }
                             val collectionPaths = if (activeAssetCollection == "All assets") null else collectionMembers(activeAssetCollection)
                             val collectionFilteredItems = if (collectionPaths == null) assetItems else assetItems.filter { it.file.absolutePath in collectionPaths }
                             val favoriteFilteredItems = collectionFilteredItems.filter { !showFavoritesOnly || it.file.absolutePath in favoriteAssetPaths }
