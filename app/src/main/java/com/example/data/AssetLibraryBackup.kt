@@ -113,11 +113,8 @@ object AssetLibraryBackup {
                     }
                     val target = uniqueDestination(destination)
                     if (staging.renameTo(target)) restored++ else skipped++
-                } catch (_: IOException) {
-                    skipped++
                 } finally {
                     staging.delete()
-                    zip.closeEntry()
                 }
             }
         }
