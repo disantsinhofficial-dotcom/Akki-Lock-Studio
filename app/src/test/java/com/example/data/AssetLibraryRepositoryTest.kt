@@ -30,6 +30,13 @@ class AssetLibraryRepositoryTest {
         } finally { directory.deleteRecursively() }
     }
 
+    @Test fun storageStatsFormatsKilobytesMegabytesAndGigabytes() {
+        assertEquals("1.0 KB", AssetStorageStats(1, 0, 0, 1, 1024L).formattedSize)
+        assertEquals("1.0 MB", AssetStorageStats(1, 0, 0, 1, 1024L * 1024L).formattedSize)
+        assertEquals("1.00 GB", AssetStorageStats(1, 0, 0, 1, 1024L * 1024L * 1024L).formattedSize)
+        assertEquals("0.0 KB", AssetStorageStats(0, 0, 0, 0, 0L).formattedSize)
+    }
+
     @Test fun inventoryCountsLayerAndBackgroundReferences() {
         val directory = Files.createTempDirectory("asset-library").toFile()
         try {
