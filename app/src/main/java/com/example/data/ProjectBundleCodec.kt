@@ -153,10 +153,18 @@ object ProjectBundleCodec {
         val declaredPaths = normalizedAssets.map { it.first }.toSet()
         val bundledPaths = entries.keys.filter { it.startsWith(ASSET_PREFIX) }.toSet()
         require(bundledPaths == declaredPaths) { "Project archive contains missing or undeclared assets" }
+        val reservedNames = mutableSetOf<String>()
         val assetTargets = normalizedAssets.associate { (relative, asset) ->
             val extension = File(relative).extension.lowercase(Locale.ROOT)
                 .takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
-            val target = File(destination, asset.id + "." + extension).canonicalFile
+            val baseName = asset.id
+            var candidate = File(destination, "${baseName}.${extension}")
+            var suffix = 2
+            while (candidate.exists() || !reservedNames.add(candidate.name.lowercase(Locale.ROOT))) {
+                candidate = File(destination, "${baseName}_${suffix}.${extension}")
+                suffix++
+            }
+            val target = candidate.canonicalFile
             require(target.parentFile == destination) { "Project asset destination is invalid" }
             relative to target
         }
@@ -170,10 +178,26 @@ object ProjectBundleCodec {
             "Project layer or background references an asset missing from the archive"
         }
         val extractedPaths = mutableMapOf<String, String>()
-        normalizedAssets.forEach { (relative, _) ->
-            val target = requireNotNull(assetTargets[relative])
-            target.writeBytes(requireNotNull(entries[relative]))
-            extractedPaths[relative] = target.absolutePath
+        val stagingDirectory = File(destination, ".project_import_${System.nanoTime()}")
+        require(stagingDirectory.mkdir()) { "Could not create project import staging folder" }
+        val committedFiles = mutableListOf<File>()
+        try {
+            val stagedFiles = normalizedAssets.mapIndexed { index, (relative, _) ->
+                val staged = File(stagingDirectory, "asset_$index.part")
+                staged.writeBytes(requireNotNull(entries[relative]))
+                relative to staged
+            }
+            stagedFiles.forEach { (relative, staged) ->
+                val target = requireNotNull(assetTargets[relative])
+                check(staged.renameTo(target)) { "Could not install imported project asset" }
+                committedFiles += target
+                extractedPaths[relative] = target.absolutePath
+            }
+        } catch (failure: Exception) {
+            committedFiles.forEach { it.delete() }
+            throw failure
+        } finally {
+            stagingDirectory.deleteRecursively()
         }
         val layers = document.layers.map { layer ->
             layer.copy(
