@@ -2791,15 +2791,90 @@ fun EditorScreen(
                     }
                 }
                 if (selected.type == LayerType.MORPHING_TEXT) {
-                    OutlinedTextField(value = selected.morphingCurveDegrees.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(morphingCurveDegrees = v.coerceIn(-180f, 180f))) } }, label = { Text("Curve angle (-180 to 180)") })
+                    Text("Text follows a curved path. Adjust the curve and orientation.", color = Color.LightGray, fontSize = 11.sp)
+                    Text("Curve: ${selected.morphingCurveDegrees.toInt()}°", color = Color.White, fontSize = 12.sp)
+                    Slider(
+                        value = selected.morphingCurveDegrees.coerceIn(-180f, 180f),
+                        onValueChange = { onUpdateLayer(selected.copy(morphingCurveDegrees = it)) },
+                        valueRange = -180f..180f
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = selected.morphingFlip, onCheckedChange = { onUpdateLayer(selected.copy(morphingFlip = it)) })
                         Text("Flip text", color = Color.White)
                     }
                 }
                 if (selected.type == LayerType.SERIES) {
-                    OutlinedTextField(value = selected.seriesSource, onValueChange = { onUpdateLayer(selected.copy(seriesSource = it.uppercase())) }, label = { Text("Source: DATE / TIME / BATTERY") })
-                    OutlinedTextField(value = selected.seriesFormat, onValueChange = { onUpdateLayer(selected.copy(seriesFormat = it)) }, label = { Text("Date/time format (e.g. HH:mm)") })
+                    var sourceMenuExpanded by remember(selected.id) { mutableStateOf(false) }
+                    val sourceLabel = when (selected.seriesSource.uppercase()) {
+                        "TIME" -> "Time"
+                        "BATTERY" -> "Battery"
+                        else -> "Date"
+                    }
+                    Text("Live value source", color = Color.LightGray, fontSize = 11.sp)
+                    ExposedDropdownMenuBox(
+                        expanded = sourceMenuExpanded,
+                        onExpandedChange = { sourceMenuExpanded = !sourceMenuExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = sourceLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Series source") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sourceMenuExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = sourceMenuExpanded,
+                            onDismissRequest = { sourceMenuExpanded = false }
+                        ) {
+                            com.example.data.SeriesValueFormatter.sources.forEach { source ->
+                                DropdownMenuItem(
+                                    text = { Text(source.lowercase().replaceFirstChar { it.uppercase() }) },
+                                    onClick = {
+                                        val defaultFormat = if (source == "TIME") "HH:mm" else "dd MMM yyyy"
+                                        onUpdateLayer(selected.copy(seriesSource = source, seriesFormat = if (source == "BATTERY") "" else defaultFormat))
+                                        sourceMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (selected.seriesSource.uppercase() != "BATTERY") {
+                        val formatOptions = if (selected.seriesSource.uppercase() == "TIME")
+                            com.example.data.SeriesValueFormatter.timeFormats
+                        else com.example.data.SeriesValueFormatter.dateFormats
+                        var formatMenuExpanded by remember(selected.id, selected.seriesSource) { mutableStateOf(false) }
+                        val activeFormat = selected.seriesFormat.takeIf { it in formatOptions } ?: formatOptions.first()
+                        ExposedDropdownMenuBox(
+                            expanded = formatMenuExpanded,
+                            onExpandedChange = { formatMenuExpanded = !formatMenuExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = activeFormat,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Display format") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formatMenuExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = formatMenuExpanded,
+                                onDismissRequest = { formatMenuExpanded = false }
+                            ) {
+                                formatOptions.forEach { format ->
+                                    DropdownMenuItem(
+                                        text = { Text(format) },
+                                        onClick = {
+                                            onUpdateLayer(selected.copy(seriesFormat = format))
+                                            formatMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Battery percentage updates from the live device battery.", color = Color.LightGray, fontSize = 10.sp)
+                    }
                 }
                 if (selected.type == LayerType.CALENDAR) {
                     Text("Calendar access is read-only. Events are not changed.", color = Color.LightGray, fontSize = 12.sp)
