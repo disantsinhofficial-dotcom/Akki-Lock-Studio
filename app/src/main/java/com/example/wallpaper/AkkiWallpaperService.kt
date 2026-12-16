@@ -647,18 +647,13 @@ class AkkiWallpaperService : WallpaperService() {
                 }
                 "SERIES" -> {
                     paint.textSize = layer.optDouble("fontSize", 24.0).toFloat()
-                    val source = layer.optString("seriesSource", "DATE").uppercase(Locale.ROOT)
-                    val format = layer.optString("seriesFormat", if (source == "TIME") "HH:mm" else "dd MMM yyyy")
-                    val value = when (source) {
-                        "TIME" -> java.text.SimpleDateFormat(format, Locale.getDefault()).format(java.util.Date())
-                        "BATTERY" -> {
-                            val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                            val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 0) ?: 0
-                            val total = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
-                            ((level * 100) / total.coerceAtLeast(1)).toString() + "%"
-                        }
-                        else -> java.text.SimpleDateFormat(format, Locale.getDefault()).format(java.util.Date())
-                    }
+                    val source = layer.optString("seriesSource", "DATE")
+                    val format = layer.optString("seriesFormat", if (source.equals("TIME", true)) "HH:mm" else "dd MMM yyyy")
+                    val battery = if (source.equals("BATTERY", true)) registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) else null
+                    val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                    val total = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 0) ?: 0
+                    val percentage = if (level >= 0 && total > 0) (level * 100 / total).coerceIn(0, 100) else null
+                    val value = com.example.data.SeriesValueFormatter.format(source, format, System.currentTimeMillis(), percentage)
                     LayerStyleRenderer.drawStyledText(canvas, value, animatedBounds.left, animatedBounds.top + paint.textSize, paint, layer)
                 }
                 "COMPONENT" -> {
