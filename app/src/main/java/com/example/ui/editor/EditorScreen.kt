@@ -2914,7 +2914,28 @@ fun EditorScreen(
                     Text("Enter coordinates for the location whose weather you want to display.", color = Color.LightGray, fontSize = 12.sp)
                 }
                 if (selected.type == LayerType.COMPONENT) {
-                    OutlinedTextField(value = selected.componentKind, onValueChange = { onUpdateLayer(selected.copy(componentKind = it.uppercase())) }, label = { Text("Component: BATTERY / CLOCK / MUSIC") })
+                    Text("Component type", color = Color.White, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("CLOCK" to "Clock", "BATTERY" to "Battery", "MUSIC" to "Music").forEach { (kind, label) ->
+                            FilterChip(
+                                selected = selected.componentKind.equals(kind, ignoreCase = true),
+                                onClick = { onUpdateLayer(selected.copy(componentKind = kind)) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Text(
+                        when (selected.componentKind.uppercase()) {
+                            "CLOCK" -> "Displays the current time on the lock screen."
+                            "MUSIC" -> "Displays the active media session when notification access is enabled."
+                            else -> "Displays the live device battery percentage and charging state."
+                        },
+                        color = Color.LightGray,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }, confirmButton = { TextButton(onClick = { showProperties = false }) { Text("Done") } })
