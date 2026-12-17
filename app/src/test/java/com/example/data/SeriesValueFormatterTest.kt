@@ -18,7 +18,7 @@ class SeriesValueFormatterTest {
     }
 
     @Test fun invalidDatePatternFallsBackAndSourceIsCaseInsensitive() {
-        assertEquals("01 Jan 1970", SeriesValueFormatter.format("date", "[", 0L, locale = Locale.US))
+        assertEquals("01 Jan 1970", SeriesValueFormatter.format("date", "yyyy-MM-dd '", 0L, locale = Locale.US))
         assertEquals("12:00 AM", SeriesValueFormatter.format("time", "hh:mm a", 0L, locale = Locale.US))
     }
 
