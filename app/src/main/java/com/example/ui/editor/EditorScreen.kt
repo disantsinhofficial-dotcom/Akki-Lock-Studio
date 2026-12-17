@@ -30,6 +30,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.graphics.Movie
 import android.view.View
+import android.view.MotionEvent
 import android.content.Context
 import android.graphics.Canvas
 import androidx.compose.ui.viewinterop.AndroidView
@@ -3305,38 +3306,101 @@ private class GifPreviewView(context: Context, initialLayer: LayerModel) : View(
     private var source = initialLayer.assetPath
     private var movie: Movie? = decode(source)
     private var startedAt = android.os.SystemClock.uptimeMillis()
+    private var eventStartedAt: Long? = null
+    private var unlockReceiverRegistered = false
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            eventStartedAt = android.os.SystemClock.uptimeMillis()
+            invalidate()
+        }
+    }
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+
+    init {
+        isClickable = true
+    }
 
     fun setLayer(updated: LayerModel) {
         if (updated.assetPath != source) {
             source = updated.assetPath
             movie = decode(source)
             startedAt = android.os.SystemClock.uptimeMillis()
+            eventStartedAt = null
         }
         layer = updated
+        updateUnlockReceiver()
         invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateUnlockReceiver()
+    }
+
+    override fun onDetachedFromWindow() {
+        if (unlockReceiverRegistered) {
+            runCatching { context.unregisterReceiver(unlockReceiver) }
+            unlockReceiverRegistered = false
+        }
+        super.onDetachedFromWindow()
+    }
+
+    private fun updateUnlockReceiver() {
+        val shouldRegister = isAttachedToWindow && layer.animationTrigger.equals("UNLOCK", ignoreCase = true)
+        if (shouldRegister && !unlockReceiverRegistered) {
+            runCatching {
+                val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    context.registerReceiver(unlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.registerReceiver(unlockReceiver, filter)
+                }
+                unlockReceiverRegistered = true
+            }
+        } else if (!shouldRegister && unlockReceiverRegistered) {
+            runCatching { context.unregisterReceiver(unlockReceiver) }
+            unlockReceiverRegistered = false
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (layer.animationTrigger.equals("TAP", ignoreCase = true)) {
+            if (event.actionMasked == MotionEvent.ACTION_UP) {
+                eventStartedAt = android.os.SystemClock.uptimeMillis()
+                invalidate()
+            }
+            return true
+        }
+        return super.onTouchEvent(event)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val current = movie ?: return
         if (width <= 0 || height <= 0) return
+        val now = android.os.SystemClock.uptimeMillis()
+        val mode = com.example.wallpaper.AnimationTriggerEngine.parse(layer.animationTrigger)
+        val triggerStart = com.example.wallpaper.AnimationTriggerEngine.startTime(
+            mode, startedAt, eventStartedAt, now, layer.animationIntervalMs
+        )
         val duration = current.duration().takeIf { it > 0 }?.toLong() ?: 1000L
-        val elapsed = (android.os.SystemClock.uptimeMillis() - startedAt - layer.animationDelay.coerceAtLeast(0L)).coerceAtLeast(0L)
+        val delay = layer.animationDelay.coerceAtLeast(0L)
+        val elapsed = triggerStart?.let { (now - it - delay).coerceAtLeast(0L) } ?: 0L
         val scaledElapsed = com.example.data.ProjectRuntime.gifFrameTimeMs(elapsed, layer.gifPlaybackSpeed)
+        val looping = layer.animationLoop || mode == com.example.wallpaper.AnimationTriggerEngine.Mode.LOOP
         val timeline = com.example.data.ProjectRuntime.animationTimeMs(
-            scaledElapsed,
-            duration,
-            layer.animationLoop,
-            layer.animationRepeatCount,
-            layer.animationAutoReverse
+            scaledElapsed, duration, looping, layer.animationRepeatCount, layer.animationAutoReverse
         )
         current.setTime(timeline.toInt().coerceIn(0, duration.toInt()))
-        val looping = layer.animationLoop && layer.animationRepeatCount <= 0
-        val cycles = if (layer.animationLoop) layer.animationRepeatCount.coerceAtLeast(0).toLong() + 1L else 1L
-        val totalDuration = if (looping || cycles > Long.MAX_VALUE / duration) Long.MAX_VALUE else cycles * duration
-        if (elapsed < layer.animationDelay.coerceAtLeast(0L) || looping || scaledElapsed < totalDuration) {
+        val shouldContinue = triggerStart != null &&
+            com.example.wallpaper.AnimationTriggerEngine.shouldContinueFrames(
+                mode, triggerStart, now - delay, duration, looping
+            ) && (delay == 0L || now - triggerStart >= delay || mode == com.example.wallpaper.AnimationTriggerEngine.Mode.TIMED)
+        if (shouldContinue) {
             postInvalidateDelayed(33L)
+        } else if (triggerStart == null && mode == com.example.wallpaper.AnimationTriggerEngine.Mode.TIMED) {
+            postInvalidateDelayed(250L)
         }
         val save = canvas.save()
         val scale = minOf(width.toFloat() / current.width().coerceAtLeast(1), height.toFloat() / current.height().coerceAtLeast(1))
