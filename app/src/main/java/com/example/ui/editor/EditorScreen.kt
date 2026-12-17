@@ -1010,8 +1010,8 @@ fun EditorScreen(
                                                 .then(if (layer.borderWidth > 0f && layer.borderColor.isNotBlank() && layer.borderColor != "#00000000") Modifier.border(layer.borderWidth.dp, layerColor(layer.borderColor), RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp)) else Modifier)
                                         )
                                         LayerType.GIF -> if (layer.assetPath.isNotBlank()) AndroidView(
-                                            factory = { GifPreviewView(it, layer.assetPath).apply { setPlaybackSpeed(layer.gifPlaybackSpeed) } },
-                                            update = { it.setSource(layer.assetPath); it.setPlaybackSpeed(layer.gifPlaybackSpeed) },
+                                            factory = { GifPreviewView(it, layer) },
+                                            update = { it.setLayer(layer) },
                                             modifier = Modifier.fillMaxSize()
                                                 .clip(RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp))
                                                 .then(if (layer.borderWidth > 0f && layer.borderColor.isNotBlank() && layer.borderColor != "#00000000") Modifier.border(layer.borderWidth.dp, layerColor(layer.borderColor), RoundedCornerShape(layer.cornerRadius.coerceAtLeast(0f).dp)) else Modifier)
@@ -3300,34 +3300,55 @@ private class SvgPathPreviewView(context: Context, private var layer: LayerModel
     }
 }
 
-private class GifPreviewView(context: Context, private var source: String) : View(context) {
+private class GifPreviewView(context: Context, initialLayer: LayerModel) : View(context) {
+    private var layer = initialLayer
+    private var source = initialLayer.assetPath
     private var movie: Movie? = decode(source)
     private var startedAt = android.os.SystemClock.uptimeMillis()
-    private var playbackSpeed = 1f
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
 
-    fun setSource(path: String) {
-        if (path != source) { source = path; movie = decode(path); startedAt = android.os.SystemClock.uptimeMillis(); invalidate() }
-    }
-
-    fun setPlaybackSpeed(speed: Float) {
-        val bounded = speed.coerceIn(0.25f, 3f)
-        if (bounded != playbackSpeed) { playbackSpeed = bounded; invalidate() }
+    fun setLayer(updated: LayerModel) {
+        if (updated.assetPath != source) {
+            source = updated.assetPath
+            movie = decode(source)
+            startedAt = android.os.SystemClock.uptimeMillis()
+        }
+        layer = updated
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val current = movie ?: return
-        val duration = current.duration().takeIf { it > 0 } ?: 1000
-        current.setTime((((android.os.SystemClock.uptimeMillis() - startedAt) * playbackSpeed).toLong() % duration).toInt())
+        if (width <= 0 || height <= 0) return
+        val duration = current.duration().takeIf { it > 0 }?.toLong() ?: 1000L
+        val elapsed = (android.os.SystemClock.uptimeMillis() - startedAt - layer.animationDelay.coerceAtLeast(0L)).coerceAtLeast(0L)
+        val scaledElapsed = com.example.data.ProjectRuntime.gifFrameTimeMs(elapsed, layer.gifPlaybackSpeed)
+        val timeline = com.example.data.ProjectRuntime.animationTimeMs(
+            scaledElapsed,
+            duration,
+            layer.animationLoop,
+            layer.animationRepeatCount,
+            layer.animationAutoReverse
+        )
+        current.setTime(timeline.toInt().coerceIn(0, duration.toInt()))
+        val looping = layer.animationLoop && layer.animationRepeatCount <= 0
+        val cycles = if (layer.animationLoop) layer.animationRepeatCount.coerceAtLeast(0).toLong() + 1L else 1L
+        val totalDuration = if (looping || cycles > Long.MAX_VALUE / duration) Long.MAX_VALUE else cycles * duration
+        if (elapsed < layer.animationDelay.coerceAtLeast(0L) || looping || scaledElapsed < totalDuration) {
+            postInvalidateDelayed(33L)
+        }
         val save = canvas.save()
         val scale = minOf(width.toFloat() / current.width().coerceAtLeast(1), height.toFloat() / current.height().coerceAtLeast(1))
         canvas.translate((width - current.width() * scale) / 2f, (height - current.height() * scale) / 2f)
-        canvas.scale(scale, scale); current.draw(canvas, 0f, 0f, paint); canvas.restoreToCount(save)
-        postInvalidateDelayed(33L)
+        canvas.scale(scale, scale)
+        current.draw(canvas, 0f, 0f, paint)
+        canvas.restoreToCount(save)
     }
 
-    private fun decode(path: String): Movie? = runCatching { File(path).inputStream().use { Movie.decodeStream(it) } }.getOrNull()
+    private fun decode(path: String): Movie? = runCatching {
+        File(path).takeIf { it.isFile }?.inputStream()?.use { Movie.decodeStream(it) }
+    }.getOrNull()
 }
 
 
