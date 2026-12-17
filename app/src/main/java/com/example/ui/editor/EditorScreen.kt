@@ -176,6 +176,32 @@ private fun BatteryLayerPreview() {
 }
 
 @Composable
+private fun ClockComponentPreview(layer: LayerModel) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    Text(
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)),
+        color = layerColor(layer.colorHex),
+        fontSize = layer.fontSize.sp,
+        maxLines = 1
+    )
+}
+
+@Composable
+private fun ComponentLayerPreview(layer: LayerModel) {
+    when (layer.componentKind.uppercase()) {
+        "CLOCK" -> ClockComponentPreview(layer)
+        "MUSIC" -> MusicLayerPreview()
+        else -> BatteryLayerPreview()
+    }
+}
+
+@Composable
 private fun MusicLayerPreview() {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
@@ -965,11 +991,12 @@ fun EditorScreen(
                                         )
                                     }
                                     when (layer.type) {
-                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES, LayerType.COMPONENT -> AndroidView(
+                                        LayerType.TEXT, LayerType.MORPHING_TEXT, LayerType.SERIES -> AndroidView(
                                             factory = { StyledTextPreviewView(it) },
                                             update = { it.setLayer(layer, animationPlayheadMs) },
                                             modifier = Modifier.fillMaxSize()
                                         )
+                                        LayerType.COMPONENT -> ComponentLayerPreview(layer)
                                         LayerType.CLOCK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White, fontSize = layer.fontSize.sp)
                                             Text(java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault()).format(java.util.Date()), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
