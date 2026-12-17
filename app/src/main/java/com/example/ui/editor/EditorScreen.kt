@@ -3393,10 +3393,17 @@ private class GifPreviewView(context: Context, initialLayer: LayerModel) : View(
             scaledElapsed, duration, looping, layer.animationRepeatCount, layer.animationAutoReverse
         )
         current.setTime(timeline.toInt().coerceIn(0, duration.toInt()))
-        val shouldContinue = triggerStart != null &&
-            com.example.wallpaper.AnimationTriggerEngine.shouldContinueFrames(
-                mode, triggerStart, now - delay, duration, looping
-            ) && (delay == 0L || now - triggerStart >= delay || mode == com.example.wallpaper.AnimationTriggerEngine.Mode.TIMED)
+        val repeatCount = layer.animationRepeatCount.coerceAtLeast(0).toLong()
+        val cycles = if (layer.animationLoop) repeatCount + 1L else 1L
+        val totalDuration = if (looping || cycles > Long.MAX_VALUE / duration) {
+            Long.MAX_VALUE
+        } else {
+            cycles * duration
+        }
+        val shouldContinue = triggerStart != null && (
+            mode == com.example.wallpaper.AnimationTriggerEngine.Mode.TIMED ||
+                looping || scaledElapsed < totalDuration
+            )
         if (shouldContinue) {
             postInvalidateDelayed(33L)
         } else if (triggerStart == null && mode == com.example.wallpaper.AnimationTriggerEngine.Mode.TIMED) {
