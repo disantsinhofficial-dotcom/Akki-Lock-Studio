@@ -1898,7 +1898,7 @@ fun EditorScreen(
                                 Text("KEYFRAME TRACK", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     listOf("x", "y", "scale", "alpha", "rotation").forEach { property ->
-                                        FilterChip(selected = keyframeProperty == property, onClick = { keyframeProperty = property }, label = { Text(property.uppercase(), fontSize = 9.sp) })
+                                        FilterChip(selected = keyframeProperty == property, onClick = { keyframeProperty = property; selectedKeyframeTimeMs = null }, label = { Text(property.uppercase(), fontSize = 9.sp) })
                                     }
                                 }
                                 // Overview lanes keep every animated property visible at once.
@@ -1917,7 +1917,7 @@ fun EditorScreen(
                                                 color = if (keyframeProperty == property) Color(0xFFE6E6E6) else Color.Gray,
                                                 fontSize = 9.sp,
                                                 modifier = Modifier.width(52.dp)
-                                                    .clickable { keyframeProperty = property }
+                                                    .clickable { keyframeProperty = property; selectedKeyframeTimeMs = null }
                                             )
                                             if (laneFrames.isEmpty()) {
                                                 Text("No keyframes", color = Color.DarkGray, fontSize = 9.sp)
