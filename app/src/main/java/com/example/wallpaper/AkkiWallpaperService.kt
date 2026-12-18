@@ -127,6 +127,7 @@ class AkkiWallpaperService : WallpaperService() {
                 key == KEY_MUSIC_AVAILABLE
             ) {
                 handler.post {
+                    if (key == KEY_LAYERS) pruneUnusedAssetCaches()
                     handler.removeCallbacks(frame)
                     if (visible && surfaceReady) handler.post(frame)
                 }
@@ -292,6 +293,30 @@ class AkkiWallpaperService : WallpaperService() {
             staticBitmaps.values.forEach { it.recycle() }
             staticBitmaps.clear()
             super.onDestroy()
+        }
+
+        /** Drop decoded media for assets no longer referenced by the active project. */
+        private fun pruneUnusedAssetCaches() {
+            val activeSources = buildSet {
+                val layers = projectLayers()
+                for (index in 0 until layers.length()) {
+                    val layer = layers.optJSONObject(index) ?: continue
+                    layer.optString("assetPath").takeIf { it.isNotBlank() }?.let(::add)
+                }
+                getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString(KEY_BACKGROUND_ASSET, null)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let(::add)
+            }
+            (gifMovies.keys - activeSources).forEach { source ->
+                gifMovies.remove(source)
+                gifStartTimes.remove(source)
+            }
+            (staticBitmaps.keys - activeSources).forEach { source ->
+                staticBitmaps.remove(source)?.let { bitmap ->
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+            }
         }
 
         private fun projectLayers(): JSONArray {
