@@ -359,11 +359,11 @@ object ProjectRuntime {
         }
 
         private fun power(): Double {
-            val base = unary()
+            val base = atom()
             whitespace()
             return if (peek() == '^') {
                 index++
-                checked(base.pow(power()))
+                checked(base.pow(unary()))
             } else base
         }
 
@@ -372,7 +372,7 @@ object ProjectRuntime {
             return when (peek()) {
                 '+' -> { index++; unary() }
                 '-' -> { index++; checked(-unary()) }
-                else -> atom()
+                else -> power()
             }
         }
 
