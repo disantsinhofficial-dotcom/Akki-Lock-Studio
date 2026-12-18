@@ -58,6 +58,9 @@ class ProjectRuntimeTest {
     fun supportsMathFunctionsConstantsAndPowerPrecedence() {
         assertEquals(8.0, ProjectRuntime.evaluateFormula("2^3", emptyMap())!!, 0.0001)
         assertEquals(512.0, ProjectRuntime.evaluateFormula("2^3^2", emptyMap())!!, 0.0001)
+        assertEquals(-4.0, ProjectRuntime.evaluateFormula("-2^2", emptyMap())!!, 0.0001)
+        assertEquals(4.0, ProjectRuntime.evaluateFormula("(-2)^2", emptyMap())!!, 0.0001)
+        assertEquals(0.25, ProjectRuntime.evaluateFormula("2^-2", emptyMap())!!, 0.0001)
         assertEquals(7.0, ProjectRuntime.evaluateFormula("1 + max(2, 3) * 2", emptyMap())!!, 0.0001)
         assertEquals(3.0, ProjectRuntime.evaluateFormula("sqrt(9) + abs(-0)", emptyMap())!!, 0.0001)
         assertEquals(75.0, ProjectRuntime.evaluateFormula("clamp(battery * 1.5, 0, 100)", mapOf("battery" to 50.0))!!, 0.0001)
