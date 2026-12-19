@@ -13,6 +13,7 @@ internal class SensorMotionRuntime {
     private var gyroY = 0f
     private var lastGyroTimestampNs = 0L
     private var initialized = false
+    private var hasGyroscopeSample = false
 
     fun updateAccelerometer(x: Float, y: Float) {
         if (!x.isFinite() || !y.isFinite()) return
@@ -31,13 +32,15 @@ internal class SensorMotionRuntime {
         val previous = lastGyroTimestampNs
         lastGyroTimestampNs = timestampNs
         if (previous == 0L || timestampNs <= previous) return
+        hasGyroscopeSample = true
         val dt = ((timestampNs - previous) / 1_000_000_000f).coerceIn(0f, 0.05f)
         gyroX = (gyroX + x * dt).coerceIn(-0.45f, 0.45f)
         gyroY = (gyroY + y * dt).coerceIn(-0.45f, 0.45f)
     }
 
-    fun offsetX(sensitivity: Float): Float = offset(gravityY / 9.81f + gyroY, sensitivity)
-    fun offsetY(sensitivity: Float): Float = offset(-gravityX / 9.81f - gyroX, sensitivity)
+    fun offsetX(sensitivity: Float): Float = offset((if (initialized) gravityY / 9.81f else 0f) + gyroY, sensitivity)
+    fun offsetY(sensitivity: Float): Float = offset((if (initialized) -gravityX / 9.81f else 0f) - gyroX, sensitivity)
+    fun hasUsableSensorSample(): Boolean = initialized || hasGyroscopeSample
 
     fun reset() {
         gravityX = 0f
@@ -45,6 +48,7 @@ internal class SensorMotionRuntime {
         gyroX = 0f
         gyroY = 0f
         lastGyroTimestampNs = 0L
+        hasGyroscopeSample = false
         initialized = false
     }
 
