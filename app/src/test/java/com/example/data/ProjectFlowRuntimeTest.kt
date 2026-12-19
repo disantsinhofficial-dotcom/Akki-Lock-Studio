@@ -37,11 +37,20 @@ class ProjectFlowRuntimeTest {
     fun intervalTriggerRejectsNonpositiveAndOverflowingIntervals() {
         val zero = ProjectFlow("zero", "Zero", trigger = FlowTriggerType.INTERVAL, triggerValue = "0")
         val negative = ProjectFlow("negative", "Negative", trigger = FlowTriggerType.INTERVAL, triggerValue = "-1000")
+        val tooShort = ProjectFlow("short", "Too short", trigger = FlowTriggerType.INTERVAL, triggerValue = "1")
+        val validMinimum = ProjectFlow("minimum", "Minimum", trigger = FlowTriggerType.INTERVAL, triggerValue = "1000")
         val huge = ProjectFlow("huge", "Huge", trigger = FlowTriggerType.INTERVAL, triggerValue = Long.MAX_VALUE.toString())
         val nowMs = now.toInstant().toEpochMilli()
         val previous = nowMs - 1L
 
-        assertTrue(ProjectFlowRuntime.matchingFlows(listOf(zero, negative), ProjectFlowRuntime.Event(now = now)).isEmpty())
+        assertTrue(ProjectFlowRuntime.matchingFlows(listOf(zero, negative, tooShort), ProjectFlowRuntime.Event(now = now)).isEmpty())
+        assertEquals(
+            listOf(validMinimum),
+            ProjectFlowRuntime.matchingFlows(
+                listOf(validMinimum),
+                ProjectFlowRuntime.Event(now = now, lastTriggeredAtMs = mapOf("minimum" to nowMs - 1_000L))
+            )
+        )
         assertTrue(
             ProjectFlowRuntime.matchingFlows(
                 listOf(huge),
