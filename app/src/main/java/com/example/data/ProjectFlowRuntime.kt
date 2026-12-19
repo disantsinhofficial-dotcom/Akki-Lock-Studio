@@ -88,29 +88,35 @@ object ProjectFlowRuntime {
 
     private fun matchesCronField(field: String, value: Int, range: IntRange): Boolean {
         if (field.isBlank()) return false
-        return field.split(',').any { token ->
-            if (token.isBlank()) return@any false
+        val tokens = field.split(',')
+        if (tokens.any { it.isBlank() }) return false
+
+        val parsed = tokens.map { token ->
             val pieces = token.split('/')
-            if (pieces.size > 2) return@any false
+            if (pieces.size > 2) return false
             val step = if (pieces.size == 2) pieces[1].toIntOrNull() else 1
-            if (step == null || step <= 0) return@any false
+            if (step == null || step <= 0) return false
             val base = pieces[0]
             val bounds = when {
                 base == "*" -> range.first..range.last
                 base.contains('-') -> {
                     val ends = base.split('-')
-                    if (ends.size != 2) return@any false
-                    val start = ends[0].toIntOrNull() ?: return@any false
-                    val end = ends[1].toIntOrNull() ?: return@any false
-                    if (start !in range || end !in range || start > end) return@any false
+                    if (ends.size != 2) return false
+                    val start = ends[0].toIntOrNull() ?: return false
+                    val end = ends[1].toIntOrNull() ?: return false
+                    if (start !in range || end !in range || start > end) return false
                     start..end
                 }
                 else -> {
-                    val number = base.toIntOrNull() ?: return@any false
-                    if (number !in range) return@any false
+                    val number = base.toIntOrNull() ?: return false
+                    if (number !in range) return false
                     number..number
                 }
             }
+            bounds to step
+        }
+
+        return parsed.any { (bounds, step) ->
             value in bounds && (value - bounds.first) % step == 0
         }
     }
