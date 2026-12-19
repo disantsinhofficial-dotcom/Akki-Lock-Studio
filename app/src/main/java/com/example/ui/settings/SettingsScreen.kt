@@ -2,6 +2,10 @@ package com.example.ui.settings
 
 import android.app.WallpaperManager
 import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.util.Base64
+import java.security.SecureRandom
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -24,6 +28,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.wallpaper.AkkiMediaNotificationListener
 import com.example.wallpaper.AkkiWallpaperService
+import com.example.wallpaper.TaskerGlobalReceiver
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPurple
 
@@ -33,6 +38,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var musicAccessEnabled by remember { mutableStateOf(false) }
+    var taskerToken by remember { mutableStateOf("") }
 
     fun refreshMusicAccess() {
         val expectedComponent = ComponentName(
@@ -48,7 +54,11 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
     }
 
-    LaunchedEffect(Unit) { refreshMusicAccess() }
+    LaunchedEffect(Unit) {
+        refreshMusicAccess()
+        taskerToken = context.getSharedPreferences(AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(TaskerGlobalReceiver.KEY_TASKER_TOKEN, "") ?: ""
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refreshMusicAccess()
@@ -131,6 +141,55 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 Text("Open notification access settings")
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                Text("Tasker Integration", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    "Tasker can update existing project globals through an authenticated broadcast. Formula-driven globals are read-only.",
+                    color = Color.Gray,
+                    fontSize = 14.sp
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(if (taskerToken.isBlank()) "Bridge not configured" else "Bridge token ready", fontWeight = FontWeight.Bold)
+                        if (taskerToken.isNotBlank()) {
+                            Text(taskerToken, color = NeonCyan, fontSize = 12.sp)
+                            OutlinedButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("Akki Tasker token", taskerToken))
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Copy bridge token") }
+                        }
+                        Button(
+                            onClick = {
+                                val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+                                val generated = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+                                context.getSharedPreferences(AkkiWallpaperService.PREFS, android.content.Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putString(TaskerGlobalReceiver.KEY_TASKER_TOKEN, generated)
+                                    .apply()
+                                taskerToken = generated
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (taskerToken.isBlank()) "Generate secure bridge token" else "Regenerate bridge token")
+                        }
+                        Text(
+                            "Keep this token private. Regenerating it invalidates the previous Tasker token.",
+                            color = Color.Gray,
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
