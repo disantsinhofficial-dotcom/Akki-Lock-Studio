@@ -45,7 +45,9 @@ object ProjectFlowRuntime {
                 FlowTriggerType.INTERVAL -> true
                 FlowTriggerType.CRON -> {
                     val previous = event.lastTriggeredAtMs[flow.id] ?: return@filter true
-                    previous / 60_000L != event.now.toInstant().toEpochMilli() / 60_000L
+                    val nowMs = event.now.toInstant().toEpochMilli()
+                    // Do not refire a cron flow if the wall clock moves backwards.
+                    nowMs > previous && previous / 60_000L != nowMs / 60_000L
                 }
                 else -> false
             }
