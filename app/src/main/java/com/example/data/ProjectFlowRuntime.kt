@@ -22,10 +22,12 @@ object ProjectFlowRuntime {
                     flow.triggerValue == "*" || flow.triggerValue == touched
                 }
                 FlowTriggerType.INTERVAL -> {
-                    val interval = flow.triggerValue.toLongOrNull() ?: return@filter false
+                    val interval = flow.triggerValue.toLongOrNull()?.takeIf { it > 0L }
+                        ?: return@filter false
                     val previous = event.lastTriggeredAtMs[flow.id] ?: return@filter true
-                    val elapsed = event.now.toInstant().toEpochMilli() - previous
-                    elapsed >= interval && elapsed >= 0L
+                    val nowMs = event.now.toInstant().toEpochMilli()
+                    previous <= Long.MAX_VALUE - interval &&
+                        nowMs >= previous + interval
                 }
                 FlowTriggerType.CRON -> matchesCron(flow.triggerValue, event.now)
                 FlowTriggerType.FORMULA -> ProjectRuntime.evaluateCondition(flow.triggerValue, event.globals) == true
