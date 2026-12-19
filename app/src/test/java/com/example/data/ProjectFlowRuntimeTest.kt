@@ -103,6 +103,20 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun cronDoesNotRefireWhenWallClockMovesBackwards() {
+        val cron = ProjectFlow("cron", "At seven", trigger = FlowTriggerType.CRON, triggerValue = "0 7 * * *")
+        val nowMs = now.toInstant().toEpochMilli()
+        val clockMovedBack = ProjectFlowRuntime.matchingScheduledFlows(
+            listOf(cron),
+            ProjectFlowRuntime.Event(
+                now = now,
+                lastTriggeredAtMs = mapOf("cron" to nowMs + 60_000L)
+            )
+        )
+        assertTrue(clockMovedBack.isEmpty())
+    }
+
+    @Test
     fun rejectsDuplicateActionIdsBeforeExecution() {
         assertFalse(ProjectFlowRuntime.validateActions(listOf(
             ProjectFlowAction("same", FlowActionType.SET_GLOBAL, target = "first", value = "1"),
