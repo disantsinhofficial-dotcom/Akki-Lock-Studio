@@ -79,6 +79,30 @@ class ProjectDocumentCodecTest {
     }
 
     @Test
+    fun rejectsInvalidFlowActionConfigurationDuringEncoding() {
+        val invalidFlows = listOf(
+            ProjectFlow(
+                id = "bad-http", name = "Insecure request",
+                actions = listOf(ProjectFlowAction("request", FlowActionType.HTTP_GET, value = "http://example.com"))
+            ),
+            ProjectFlow(
+                id = "bad-delay", name = "Excessive delay",
+                actions = listOf(ProjectFlowAction("wait", FlowActionType.DELAY, delayMs = 600_000L))
+            ),
+            ProjectFlow(
+                id = "bad-global", name = "Invalid global name",
+                actions = listOf(ProjectFlowAction("write", FlowActionType.SET_GLOBAL, target = "not valid", value = "1"))
+            )
+        )
+
+        invalidFlows.forEach { flow ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ProjectDocumentCodec.encode(ProjectDocument(flows = listOf(flow)))
+            }
+        }
+    }
+
+    @Test
     fun rejectsDuplicateFlowActionIds() {
         val duplicateActions = ProjectFlow(
             id = "flow",
