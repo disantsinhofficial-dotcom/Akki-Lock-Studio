@@ -40,6 +40,9 @@ class ProjectFlowRuntimeTest {
         assertTrue(ProjectFlowRuntime.matchesCron("*/15 7 1-20 12 6", now))
         assertFalse(ProjectFlowRuntime.matchesCron("1 7 * * *", now))
         assertFalse(ProjectFlowRuntime.matchesCron("*/0 7 * * *", now))
+        assertFalse(ProjectFlowRuntime.matchesCron("0,,15 7 * * *", now))
+        assertFalse(ProjectFlowRuntime.matchesCron("0, 7 * * *", now))
+        assertFalse(ProjectFlowRuntime.matchesCron("0- 7 * * *", now))
         assertFalse(ProjectFlowRuntime.matchesCron("* * *", now))
     }
 
