@@ -137,8 +137,6 @@ class AkkiWallpaperService : WallpaperService() {
             if (key == KEY_FLOWS) {
                 handler.post {
                     handler.removeCallbacks(scheduledFlowTick)
-            unregisterMotionSensors()
-            motionRuntime.reset()
                     handler.post(scheduledFlowTick)
                 }
             }
@@ -308,6 +306,8 @@ class AkkiWallpaperService : WallpaperService() {
             surfaceReady = false
             handler.removeCallbacks(frame)
             handler.removeCallbacks(scheduledFlowTick)
+            unregisterMotionSensors()
+            motionRuntime.reset()
             getSharedPreferences(PREFS, MODE_PRIVATE)
                 .unregisterOnSharedPreferenceChangeListener(projectPreferencesListener)
             runCatching { unregisterReceiver(unlockReceiver) }
