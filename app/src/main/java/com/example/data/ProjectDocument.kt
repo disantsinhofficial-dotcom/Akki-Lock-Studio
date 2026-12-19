@@ -116,6 +116,9 @@ object ProjectDocumentCodec {
                 require(action.id.isNotBlank()) { "Flow action IDs are required" }
                 require(action.delayMs >= 0L) { "Flow action delays cannot be negative" }
             }
+            require(ProjectFlowRuntime.validateActions(flow.actions)) {
+                "Flow contains invalid action configuration"
+            }
             if (flow.trigger == FlowTriggerType.INTERVAL) {
                 require(flow.triggerValue.toLongOrNull()?.let { it >= 1_000L } == true) {
                     "Interval triggers must be at least 1000 milliseconds"
