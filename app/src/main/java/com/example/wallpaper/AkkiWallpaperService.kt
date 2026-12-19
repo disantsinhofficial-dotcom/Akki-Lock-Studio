@@ -8,6 +8,10 @@ import android.graphics.Movie
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Matrix
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -48,6 +52,22 @@ class AkkiWallpaperService : WallpaperService() {
 
     inner class ProjectWallpaperEngine : Engine() {
         private val handler = Handler(Looper.getMainLooper())
+        private val sensorManager by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager }
+        private val motionRuntime = SensorMotionRuntime()
+        private var motionSensorsRegistered = false
+        private val motionSensorListener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                when (event.sensor.type) {
+                    Sensor.TYPE_ACCELEROMETER -> motionRuntime.updateAccelerometer(event.values[0], event.values[1])
+                    Sensor.TYPE_GYROSCOPE -> motionRuntime.updateGyroscope(event.values[0], event.values[1], event.timestamp)
+                }
+                if (visible && surfaceReady && hasMotionLayers()) {
+                    handler.removeCallbacks(frame)
+                    handler.post(frame)
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
         private val flowScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val flowAdapter = Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter<List<ProjectFlow>>(
             Types.newParameterizedType(List::class.java, ProjectFlow::class.java)
@@ -117,6 +137,8 @@ class AkkiWallpaperService : WallpaperService() {
             if (key == KEY_FLOWS) {
                 handler.post {
                     handler.removeCallbacks(scheduledFlowTick)
+            unregisterMotionSensors()
+            motionRuntime.reset()
                     handler.post(scheduledFlowTick)
                 }
             }
@@ -128,6 +150,7 @@ class AkkiWallpaperService : WallpaperService() {
             ) {
                 handler.post {
                     if (key == KEY_LAYERS) pruneUnusedAssetCaches()
+                    syncMotionSensors()
                     handler.removeCallbacks(frame)
                     if (visible && surfaceReady) handler.post(frame)
                 }
@@ -248,6 +271,7 @@ class AkkiWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(isVisible: Boolean) {
             visible = isVisible
             handler.removeCallbacks(frame)
+            syncMotionSensors()
             if (visible) {
                 if (startedAt == 0L) startedAt = android.os.SystemClock.uptimeMillis()
                 handler.post(frame)
@@ -259,6 +283,7 @@ class AkkiWallpaperService : WallpaperService() {
             surfaceReady = true
             surfaceWidth = width
             surfaceHeight = height
+            syncMotionSensors()
             if (visible) {
                 handler.removeCallbacks(frame)
                 handler.post(frame)
@@ -270,6 +295,7 @@ class AkkiWallpaperService : WallpaperService() {
             surfaceWidth = 0
             surfaceHeight = 0
             handler.removeCallbacks(frame)
+            unregisterMotionSensors()
             gifMovies.clear()
             gifStartTimes.clear()
             staticBitmaps.values.forEach { it.recycle() }
@@ -355,7 +381,38 @@ class AkkiWallpaperService : WallpaperService() {
             return positions
         }
 
+        private fun hasMotionLayers(): Boolean {
+            val layers = projectLayers()
+            for (index in 0 until layers.length()) {
+                val layer = layers.optJSONObject(index) ?: continue
+                if (!layer.optBoolean("isHidden", false) && layer.optBoolean("motionEnabled", false)) return true
+            }
+            return false
+        }
+
+        private fun syncMotionSensors() {
+            val shouldRegister = visible && surfaceReady && hasMotionLayers()
+            if (shouldRegister) {
+                if (motionSensorsRegistered) return
+                val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                val gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+                var registered = false
+                if (accelerometer != null) registered = sensorManager.registerListener(motionSensorListener, accelerometer, SensorManager.SENSOR_DELAY_GAME) || registered
+                if (gyroscope != null) registered = sensorManager.registerListener(motionSensorListener, gyroscope, SensorManager.SENSOR_DELAY_GAME) || registered
+                motionSensorsRegistered = registered
+            } else {
+                unregisterMotionSensors()
+            }
+        }
+
+        private fun unregisterMotionSensors() {
+            if (motionSensorsRegistered) sensorManager.unregisterListener(motionSensorListener)
+            motionSensorsRegistered = false
+            motionRuntime.reset()
+        }
+
         private fun hasAnimatedLayers(): Boolean {
+            if (hasMotionLayers()) return true
             val layers = projectLayers()
             val now = android.os.SystemClock.uptimeMillis()
             for (i in 0 until layers.length()) {
@@ -541,8 +598,12 @@ class AkkiWallpaperService : WallpaperService() {
                 elapsedForLayer, keyframeDuration, keyframeLoop, keyframeRepeatCount,
                 layer.optBoolean("animationAutoReverse", false) xor layer.optBoolean("animationReverse", false)
             )
-            val animatedX = keyframeValue(layer, "x", keyframeTime) ?: x
-            val animatedY = keyframeValue(layer, "y", keyframeTime) ?: y
+            val motionEnabled = layer.optBoolean("motionEnabled", false)
+            val motionSensitivity = layer.optDouble("motionSensitivity", 12.0).toFloat().coerceIn(0f, 40f)
+            val motionX = if (motionEnabled && motionSensorsRegistered) motionRuntime.offsetX(motionSensitivity) else 0f
+            val motionY = if (motionEnabled && motionSensorsRegistered) motionRuntime.offsetY(motionSensitivity) else 0f
+            val animatedX = (keyframeValue(layer, "x", keyframeTime) ?: x) + motionX
+            val animatedY = (keyframeValue(layer, "y", keyframeTime) ?: y) + motionY
             val animatedScale = keyframeValue(layer, "scale", keyframeTime) ?: scale
             val animatedAlpha = keyframeValue(layer, "alpha", keyframeTime) ?: alpha.toFloat() / 255f
             val animatedRotation = keyframeValue(layer, "rotation", keyframeTime) ?: rotation
