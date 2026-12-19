@@ -34,6 +34,23 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun intervalTriggerRejectsNonpositiveAndOverflowingIntervals() {
+        val zero = ProjectFlow("zero", "Zero", trigger = FlowTriggerType.INTERVAL, triggerValue = "0")
+        val negative = ProjectFlow("negative", "Negative", trigger = FlowTriggerType.INTERVAL, triggerValue = "-1000")
+        val huge = ProjectFlow("huge", "Huge", trigger = FlowTriggerType.INTERVAL, triggerValue = Long.MAX_VALUE.toString())
+        val nowMs = now.toInstant().toEpochMilli()
+        val previous = nowMs - 1L
+
+        assertTrue(ProjectFlowRuntime.matchingFlows(listOf(zero, negative), ProjectFlowRuntime.Event(now = now)).isEmpty())
+        assertTrue(
+            ProjectFlowRuntime.matchingFlows(
+                listOf(huge),
+                ProjectFlowRuntime.Event(now = now, lastTriggeredAtMs = mapOf("huge" to previous))
+            ).isEmpty()
+        )
+    }
+
+    @Test
     fun cronSupportsListsRangesAndStepsInProvidedTimezone() {
         assertTrue(ProjectFlowRuntime.matchesCron("0 7 * * *", now))
         assertTrue(ProjectFlowRuntime.matchesCron("0,15,30,45 7 * 12 *", now))
