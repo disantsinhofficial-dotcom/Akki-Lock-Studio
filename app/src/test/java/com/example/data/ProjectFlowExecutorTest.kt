@@ -1,5 +1,6 @@
 package com.example.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,6 +87,57 @@ class ProjectFlowExecutorTest {
         assertFalse(report.succeeded)
         assertEquals("inc", report.failedActionId)
         assertTrue(host.events.isEmpty())
+    }
+
+    @Test
+    fun cancellationDuringDelayPropagatesAndSkipsRemainingActions() = runBlocking {
+        val host = FakeHost()
+        val executor = ProjectFlowExecutor(host) {
+            throw CancellationException("Flow cancelled")
+        }
+        val flow = ProjectFlow(
+            id = "cancel", name = "Cancel during wait",
+            actions = listOf(
+                ProjectFlowAction("wait", FlowActionType.DELAY, delayMs = 1000),
+                ProjectFlowAction("after", FlowActionType.SET_GLOBAL, "state", "done")
+            )
+        )
+
+        val failure = runCatching { executor.execute(flow) }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertTrue(host.events.isEmpty())
+        assertTrue(host.globals.isEmpty())
+    }
+
+    @Test
+    fun hostFailureStopsFlowAndReportsCompletedActions() = runBlocking {
+        val host = object : ProjectFlowActionHost {
+            val writes = mutableListOf<String>()
+            override suspend fun readGlobal(name: String): String? = null
+            override suspend fun writeGlobal(name: String, value: String) {
+                if (name == "broken") error("Storage unavailable")
+                writes += "$name=$value"
+            }
+            override suspend fun setLayerVisibility(layerId: String, visible: Boolean) = Unit
+            override suspend fun startAnimation(layerId: String) = Unit
+        }
+        val flow = ProjectFlow(
+            id = "failure", name = "Stop on host failure",
+            actions = listOf(
+                ProjectFlowAction("first", FlowActionType.SET_GLOBAL, "ready", "yes"),
+                ProjectFlowAction("second", FlowActionType.SET_GLOBAL, "broken", "no"),
+                ProjectFlowAction("third", FlowActionType.SET_GLOBAL, "later", "no")
+            )
+        )
+
+        val report = ProjectFlowExecutor(host).execute(flow)
+
+        assertFalse(report.succeeded)
+        assertEquals(listOf("first"), report.completedActionIds)
+        assertEquals("second", report.failedActionId)
+        assertEquals("Storage unavailable", report.error)
+        assertEquals(listOf("ready=yes"), host.writes)
     }
 
     @Test
