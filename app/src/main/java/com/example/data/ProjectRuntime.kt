@@ -346,13 +346,13 @@ object ProjectRuntime {
         }
 
         private fun term(): Double {
-            var value = power()
+            var value = unary()
             while (true) {
                 whitespace()
                 value = when (peek()) {
-                    '*' -> { index++; checked(value * power()) }
-                    '/' -> { index++; val divisor = power(); require(divisor != 0.0); checked(value / divisor) }
-                    '%' -> { index++; val divisor = power(); require(divisor != 0.0); checked(value % divisor) }
+                    '*' -> { index++; checked(value * unary()) }
+                    '/' -> { index++; val divisor = unary(); require(divisor != 0.0); checked(value / divisor) }
+                    '%' -> { index++; val divisor = unary(); require(divisor != 0.0); checked(value % divisor) }
                     else -> return value
                 }
             }
