@@ -2417,6 +2417,24 @@ fun EditorScreen(
                 OutlinedTextField(value = selected.height.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(height = v.coerceAtLeast(1f))) } }, label = { Text("Height") })
                 OutlinedTextField(value = selected.rotation.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(rotation = v)) } }, label = { Text("Rotation") })
                 OutlinedTextField(value = selected.alpha.toString(), onValueChange = { it.toFloatOrNull()?.let { v -> onUpdateLayer(selected.copy(alpha = v.coerceIn(0f, 1f))) } }, label = { Text("Opacity (0-1)") })
+                Text("DEVICE MOTION", color = Color(0xFF80CBC4), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = selected.motionEnabled,
+                        onCheckedChange = { onUpdateLayer(selected.copy(motionEnabled = it)) }
+                    )
+                    Column {
+                        Text("Enable tilt parallax", color = Color.White)
+                        Text("Uses device accelerometer / gyroscope while wallpaper is visible.", color = Color.LightGray, fontSize = 10.sp)
+                    }
+                }
+                Text("Motion sensitivity: ${selected.motionSensitivity.roundToInt()}", color = Color.LightGray, fontSize = 11.sp)
+                Slider(
+                    value = selected.motionSensitivity.coerceIn(0f, 40f),
+                    onValueChange = { onUpdateLayer(selected.copy(motionSensitivity = it)) },
+                    valueRange = 0f..40f,
+                    enabled = selected.motionEnabled
+                )
                 OutlinedTextField(value = selected.colorHex, onValueChange = { onUpdateLayer(selected.copy(colorHex = it)) }, label = { Text("Color (#AARRGGBB)") })
                 OutlinedTextField(value = selected.fontName, onValueChange = { onUpdateLayer(selected.copy(fontName = it)) }, label = { Text("Font family") })
                 OutlinedTextField(value = selected.fontStyle, onValueChange = { onUpdateLayer(selected.copy(fontStyle = it)) }, label = { Text("Font style (NORMAL/BOLD/ITALIC)") })
