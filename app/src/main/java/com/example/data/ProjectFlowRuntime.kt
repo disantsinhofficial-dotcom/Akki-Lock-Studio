@@ -53,7 +53,9 @@ object ProjectFlowRuntime {
      * Validates action payloads before handing them to an app-side executor.
      * This method never performs network, storage, UI, or wallpaper side effects.
      */
-    fun validateActions(actions: List<ProjectFlowAction>): Boolean = actions.all { action ->
+    fun validateActions(actions: List<ProjectFlowAction>): Boolean {
+        if (actions.map { it.id }.distinct().size != actions.size) return false
+        return actions.all { action ->
         if (action.id.isBlank() || action.delayMs < 0L) return@all false
         when (action.type) {
             FlowActionType.SET_GLOBAL ->
@@ -71,6 +73,7 @@ object ProjectFlowRuntime {
                     action.value.lowercase() in setOf("true", "false")
             FlowActionType.START_ANIMATION ->
                 action.target.isNotBlank() && action.target.length <= 128
+        }
         }
     }
 
