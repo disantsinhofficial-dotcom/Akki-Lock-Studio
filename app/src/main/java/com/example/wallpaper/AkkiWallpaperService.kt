@@ -412,7 +412,6 @@ class AkkiWallpaperService : WallpaperService() {
         }
 
         private fun hasAnimatedLayers(): Boolean {
-            if (motionSensorsRegistered && hasMotionLayers()) return true
             val layers = projectLayers()
             val now = android.os.SystemClock.uptimeMillis()
             for (i in 0 until layers.length()) {
