@@ -40,6 +40,15 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name=".wallpaper.TaskerGlobalReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.akki.action.UPDATE_GLOBAL" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".wallpaper.AkkiWallpaperService"
             android:permission="android.permission.BIND_WALLPAPER"
