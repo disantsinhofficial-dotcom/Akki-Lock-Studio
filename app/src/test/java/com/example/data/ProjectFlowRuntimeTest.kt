@@ -74,6 +74,14 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun rejectsDuplicateActionIdsBeforeExecution() {
+        assertFalse(ProjectFlowRuntime.validateActions(listOf(
+            ProjectFlowAction("same", FlowActionType.SET_GLOBAL, target = "first", value = "1"),
+            ProjectFlowAction("same", FlowActionType.SET_GLOBAL, target = "second", value = "2")
+        )))
+    }
+
+    @Test
     fun validatesActionsWithoutExecutingSideEffects() {
         assertTrue(ProjectFlowRuntime.validateActions(listOf(
             ProjectFlowAction("a", FlowActionType.SET_GLOBAL, target = "status", value = "ready"),
