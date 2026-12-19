@@ -22,7 +22,7 @@ object ProjectFlowRuntime {
                     flow.triggerValue == "*" || flow.triggerValue == touched
                 }
                 FlowTriggerType.INTERVAL -> {
-                    val interval = flow.triggerValue.toLongOrNull()?.takeIf { it > 0L }
+                    val interval = flow.triggerValue.toLongOrNull()?.takeIf { it >= 1_000L }
                         ?: return@filter false
                     val previous = event.lastTriggeredAtMs[flow.id] ?: return@filter true
                     val nowMs = event.now.toInstant().toEpochMilli()
