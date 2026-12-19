@@ -142,7 +142,11 @@ data class LayerModel(
     val calendarShowTime: Boolean = true,
     val componentKind: String = "BATTERY",
     /** SVG path commands in the KLCK-compatible 100x100 shape viewport. */
-    val svgPathData: String = ""
+    val svgPathData: String = "",
+    /** Enables device tilt motion for this layer in the live wallpaper. */
+    val motionEnabled: Boolean = false,
+    /** Bounded parallax strength in design-space pixels. */
+    val motionSensitivity: Float = 12f
 )
 
 data class AnimationKeyframe(
