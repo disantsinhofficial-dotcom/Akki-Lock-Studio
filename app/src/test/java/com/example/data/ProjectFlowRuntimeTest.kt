@@ -130,7 +130,7 @@ class ProjectFlowRuntimeTest {
             ProjectFlowAction("a", FlowActionType.SET_GLOBAL, target = "status", value = "ready"),
             ProjectFlowAction("b", FlowActionType.INCREMENT_GLOBAL, target = "count", value = "1.5"),
             ProjectFlowAction("c", FlowActionType.DELAY, delayMs = 1000),
-            ProjectFlowAction("d", FlowActionType.HTTP_GET, value = "https://example.com/status"),
+            ProjectFlowAction("d", FlowActionType.HTTP_GET, target = "status", value = "https://example.com/status"),
             ProjectFlowAction("e", FlowActionType.SET_LAYER_VISIBILITY, target = "clock", value = "false"),
             ProjectFlowAction("f", FlowActionType.START_ANIMATION, target = "clock")
         )))
