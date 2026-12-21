@@ -27,7 +27,7 @@ class HttpsGetFetcher(
 ) : HttpGetFetcher {
     override suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         val uri = URI(url)
-        require(uri.scheme.equals("https", ignoreCase = true) &&
+        require(uri.scheme?.equals("https", ignoreCase = true) == true &&
             !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
         ) { "Only valid HTTPS URLs are allowed" }
 
