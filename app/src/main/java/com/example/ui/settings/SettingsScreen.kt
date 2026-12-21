@@ -153,8 +153,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     fontSize = 14.sp
                 )
                 Text(
-                    "Tasker action: com.example.akki.action.UPDATE_GLOBAL\\n" +
-                        "Target package: com.aistudio.akkilockstudio.xkqwmn\\n" +
+                    "Tasker action: com.example.akki.action.UPDATE_GLOBAL\n" +
+                        "Target package: com.aistudio.akkilockstudio.xkqwmn\n" +
                         "Required extras: bridge_token, global_name, global_value",
                     color = Color.Gray,
                     fontSize = 12.sp
@@ -165,10 +165,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                         clipboard.setPrimaryClip(
                             ClipData.newPlainText(
                                 "Akki Tasker broadcast setup",
-                                "Action: com.example.akki.action.UPDATE_GLOBAL\\n" +
-                                    "Package: com.aistudio.akkilockstudio.xkqwmn\\n" +
-                                    "Extra (String): bridge_token = [your bridge token]\\n" +
-                                    "Extra (String): global_name = [existing global name]\\n" +
+                                "Action: com.example.akki.action.UPDATE_GLOBAL\n" +
+                                    "Package: com.aistudio.akkilockstudio.xkqwmn\n" +
+                                    "Extra (String): bridge_token = [your bridge token]\n" +
+                                    "Extra (String): global_name = [existing global name]\n" +
                                     "Extra (String): global_value = [new value]"
                             )
                         )
