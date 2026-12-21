@@ -34,14 +34,16 @@ data class ProjectFlow(
 
 enum class FlowTriggerType { MANUAL, TOUCH, INTERVAL, CRON, FORMULA }
 
-enum class FlowActionType { SET_GLOBAL, INCREMENT_GLOBAL, DELAY, HTTP_GET, SET_LAYER_VISIBILITY, START_ANIMATION }
+enum class FlowActionType { SET_GLOBAL, INCREMENT_GLOBAL, DELAY, HTTP_GET, RSS_GET, XML_XPATH, SET_LAYER_VISIBILITY, START_ANIMATION }
 
 data class ProjectFlowAction(
     val id: String,
     val type: FlowActionType,
     val target: String = "",
     val value: String = "",
-    val delayMs: Long = 0L
+    val delayMs: Long = 0L,
+    /** XPath expression for XML_XPATH actions; ignored by other action types. */
+    val selector: String = ""
 )
 
 data class ProjectAsset(
