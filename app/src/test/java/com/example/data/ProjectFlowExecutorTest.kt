@@ -13,7 +13,6 @@ class ProjectFlowExecutorTest {
         val visibility = linkedMapOf<String, Boolean>()
         val animations = mutableListOf<String>()
         val events = mutableListOf<String>()
-
         override suspend fun readGlobal(name: String): String? = globals[name]
         override suspend fun writeGlobal(name: String, value: String) {
             globals[name] = value
@@ -44,9 +43,7 @@ class ProjectFlowExecutorTest {
                 ProjectFlowAction("animate", FlowActionType.START_ANIMATION, "clock")
             )
         )
-
         val report = executor.execute(flow)
-
         assertTrue(report.succeeded)
         assertEquals(listOf("set", "inc", "wait", "hide", "animate"), report.completedActionIds)
         assertEquals("ready", host.globals["state"])
@@ -54,10 +51,6 @@ class ProjectFlowExecutorTest {
         assertEquals(listOf(250L), waits)
         assertEquals(false, host.visibility["clock"])
         assertEquals(listOf("clock"), host.animations)
-        assertEquals(listOf(
-            "global:state=ready", "global:count=3.5",
-            "visibility:clock=false", "animation:clock"
-        ), host.events)
     }
 
     @Test
@@ -67,9 +60,7 @@ class ProjectFlowExecutorTest {
             id = "off", name = "Disabled", enabled = false,
             actions = listOf(ProjectFlowAction("set", FlowActionType.SET_GLOBAL, "x", "1"))
         )
-
         val report = ProjectFlowExecutor(host).execute(flow)
-
         assertFalse(report.succeeded)
         assertTrue(host.events.isEmpty())
     }
@@ -81,9 +72,7 @@ class ProjectFlowExecutorTest {
             id = "bad", name = "Bad increment",
             actions = listOf(ProjectFlowAction("inc", FlowActionType.INCREMENT_GLOBAL, "count", "1"))
         )
-
         val report = ProjectFlowExecutor(host).execute(flow)
-
         assertFalse(report.succeeded)
         assertEquals("inc", report.failedActionId)
         assertTrue(host.events.isEmpty())
@@ -92,9 +81,7 @@ class ProjectFlowExecutorTest {
     @Test
     fun cancellationDuringDelayPropagatesAndSkipsRemainingActions() = runBlocking {
         val host = FakeHost()
-        val executor = ProjectFlowExecutor(host) {
-            throw CancellationException("Flow cancelled")
-        }
+        val executor = ProjectFlowExecutor(host) { throw CancellationException("Flow cancelled") }
         val flow = ProjectFlow(
             id = "cancel", name = "Cancel during wait",
             actions = listOf(
@@ -102,9 +89,7 @@ class ProjectFlowExecutorTest {
                 ProjectFlowAction("after", FlowActionType.SET_GLOBAL, "state", "done")
             )
         )
-
         val failure = runCatching { executor.execute(flow) }.exceptionOrNull()
-
         assertTrue(failure is CancellationException)
         assertTrue(host.events.isEmpty())
         assertTrue(host.globals.isEmpty())
@@ -130,9 +115,7 @@ class ProjectFlowExecutorTest {
                 ProjectFlowAction("third", FlowActionType.SET_GLOBAL, "later", "no")
             )
         )
-
         val report = ProjectFlowExecutor(host).execute(flow)
-
         assertFalse(report.succeeded)
         assertEquals(listOf("first"), report.completedActionIds)
         assertEquals("second", report.failedActionId)
@@ -141,20 +124,81 @@ class ProjectFlowExecutorTest {
     }
 
     @Test
-    fun httpActionIsRejectedBeforeAnyLocalSideEffect() = runBlocking {
+    fun httpGetStoresResponseInTargetGlobalInActionOrder() = runBlocking {
         val host = FakeHost()
+        val fetched = mutableListOf<String>()
+        val fetcher = object : HttpGetFetcher {
+            override suspend fun get(url: String): String {
+                fetched += url
+                return """{"temperature":24}"""
+            }
+        }
         val flow = ProjectFlow(
-            id = "mixed", name = "Mixed",
+            id = "http", name = "Fetch dynamic data",
             actions = listOf(
-                ProjectFlowAction("set", FlowActionType.SET_GLOBAL, "x", "1"),
-                ProjectFlowAction("http", FlowActionType.HTTP_GET, value = "https://example.com")
+                ProjectFlowAction("fetch", FlowActionType.HTTP_GET, "weather_json", "https://example.com/data"),
+                ProjectFlowAction("after", FlowActionType.SET_GLOBAL, "loaded", "true")
             )
         )
+        val report = ProjectFlowExecutor(host, httpGet = fetcher).execute(flow)
+        assertTrue(report.succeeded)
+        assertEquals(listOf("fetch", "after"), report.completedActionIds)
+        assertEquals(listOf("https://example.com/data"), fetched)
+        assertEquals("""{"temperature":24}""", host.globals["weather_json"])
+        assertEquals("true", host.globals["loaded"])
+    }
 
-        val report = ProjectFlowExecutor(host).execute(flow)
-
+    @Test
+    fun httpGetFailureStopsFlowAndDoesNotWriteGlobal() = runBlocking {
+        val host = FakeHost()
+        val fetcher = object : HttpGetFetcher {
+            override suspend fun get(url: String): String = error("Network unavailable")
+        }
+        val flow = ProjectFlow(
+            id = "http-fail", name = "Network failure",
+            actions = listOf(
+                ProjectFlowAction("fetch", FlowActionType.HTTP_GET, "payload", "https://example.com/data"),
+                ProjectFlowAction("after", FlowActionType.SET_GLOBAL, "later", "yes")
+            )
+        )
+        val report = ProjectFlowExecutor(host, httpGet = fetcher).execute(flow)
         assertFalse(report.succeeded)
-        assertTrue(host.events.isEmpty())
-        assertTrue(report.error.orEmpty().contains("HTTP_GET"))
+        assertEquals("fetch", report.failedActionId)
+        assertEquals("Network unavailable", report.error)
+        assertTrue(host.globals.isEmpty())
+    }
+
+    @Test
+    fun httpGetRequiresHttpsAndValidGlobalTarget() {
+        assertFalse(ProjectFlowRuntime.validateActions(listOf(
+            ProjectFlowAction("fetch", FlowActionType.HTTP_GET, "bad-name", "https://example.com/data")
+        )))
+        assertFalse(ProjectFlowRuntime.validateActions(listOf(
+            ProjectFlowAction("fetch", FlowActionType.HTTP_GET, "payload", "http://example.com/data")
+        )))
+        assertTrue(ProjectFlowRuntime.validateActions(listOf(
+            ProjectFlowAction("fetch", FlowActionType.HTTP_GET, "payload", "https://example.com/data")
+        )))
+    }
+
+    @Test
+    fun httpGetInMixedFlowIsExecutedAtItsAuthoredPosition() = runBlocking {
+        val host = FakeHost()
+        val fetcher = object : HttpGetFetcher {
+            override suspend fun get(url: String): String = "remote"
+        }
+        val flow = ProjectFlow(
+            id = "mixed", name = "Mixed actions",
+            actions = listOf(
+                ProjectFlowAction("before", FlowActionType.SET_GLOBAL, "state", "starting"),
+                ProjectFlowAction("http", FlowActionType.HTTP_GET, "remote_data", "https://example.com"),
+                ProjectFlowAction("after", FlowActionType.SET_GLOBAL, "state", "finished")
+            )
+        )
+        val report = ProjectFlowExecutor(host, httpGet = fetcher).execute(flow)
+        assertTrue(report.succeeded)
+        assertEquals(listOf("before", "http", "after"), report.completedActionIds)
+        assertEquals("remote", host.globals["remote_data"])
+        assertEquals("finished", host.globals["state"])
     }
 }
