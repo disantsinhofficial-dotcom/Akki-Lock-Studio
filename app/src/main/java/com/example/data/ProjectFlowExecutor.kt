@@ -86,8 +86,8 @@ interface ProjectFlowActionHost {
 /** Executes flow actions in authored order, including bounded HTTPS data fetches. */
 class ProjectFlowExecutor(
     private val host: ProjectFlowActionHost,
-    private val wait: suspend (Long) -> Unit = { delay(it) },
-    private val httpGet: HttpGetFetcher = HttpsGetFetcher()
+    private val httpGet: HttpGetFetcher = HttpsGetFetcher(),
+    private val wait: suspend (Long) -> Unit = { delay(it) }
 ) {
     data class Report(
         val completedActionIds: List<String>,
