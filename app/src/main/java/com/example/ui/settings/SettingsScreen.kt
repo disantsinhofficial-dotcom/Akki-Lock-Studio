@@ -152,6 +152,29 @@ fun SettingsScreen(onBack: () -> Unit) {
                     color = Color.Gray,
                     fontSize = 14.sp
                 )
+                Text(
+                    "Tasker action: com.example.akki.action.UPDATE_GLOBAL\\n" +
+                        "Target package: com.aistudio.akkilockstudio.xkqwmn\\n" +
+                        "Required extras: bridge_token, global_name, global_value",
+                    color = Color.Gray,
+                    fontSize = 12.sp
+                )
+                OutlinedButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText(
+                                "Akki Tasker broadcast setup",
+                                "Action: com.example.akki.action.UPDATE_GLOBAL\\n" +
+                                    "Package: com.aistudio.akkilockstudio.xkqwmn\\n" +
+                                    "Extra (String): bridge_token = [your bridge token]\\n" +
+                                    "Extra (String): global_name = [existing global name]\\n" +
+                                    "Extra (String): global_value = [new value]"
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Copy Tasker broadcast setup") }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
