@@ -1,7 +1,76 @@
 package com.example.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.nio.charset.Charset
+import java.nio.charset.StandardCharsets
+
+/**
+ * Network boundary for project HTTP_GET actions. Tests can inject a deterministic fake;
+ * production requests are HTTPS-only and bounded.
+ */
+interface HttpGetFetcher {
+    suspend fun get(url: String): String
+}
+
+/** Executes a text GET request without following redirects or accepting unbounded responses. */
+class HttpsGetFetcher(
+    private val connectTimeoutMs: Int = 8_000,
+    private val readTimeoutMs: Int = 10_000,
+    private val maxResponseBytes: Int = 64 * 1024
+) : HttpGetFetcher {
+    override suspend fun get(url: String): String = withContext(Dispatchers.IO) {
+        val uri = URI(url)
+        require(uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
+        ) { "Only valid HTTPS URLs are allowed" }
+
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = connectTimeoutMs.coerceIn(1_000, 15_000)
+                readTimeout = readTimeoutMs.coerceIn(1_000, 15_000)
+                instanceFollowRedirects = false
+                useCaches = false
+                setRequestProperty("Accept", "text/plain, application/json, application/xml, text/xml")
+            }
+            val status = connection.responseCode
+            check(status in 200..299) {
+                if (status in 300..399) "HTTP GET redirects are not followed"
+                else "HTTP GET failed with status $status"
+            }
+            val bytes = connection.inputStream.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= maxResponseBytes.coerceIn(1, 256 * 1024)) {
+                        "HTTP GET response exceeds the 64 KB limit"
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            val charsetName = Regex("charset\\s*=\\s*([^;]+)", RegexOption.IGNORE_CASE)
+                .find(connection.contentType.orEmpty())?.groupValues?.get(1)?.trim()?.trim('"', '\'')
+            val charset = runCatching { charsetName?.let(Charset::forName) }.getOrNull()
+                ?: StandardCharsets.UTF_8
+            String(bytes, charset)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+}
 
 /**
  * App-side boundary for the side effects a project flow is allowed to perform.
@@ -14,10 +83,11 @@ interface ProjectFlowActionHost {
     suspend fun startAnimation(layerId: String)
 }
 
-/** Executes local flow actions in authored order. Network actions are intentionally excluded. */
+/** Executes flow actions in authored order, including bounded HTTPS data fetches. */
 class ProjectFlowExecutor(
     private val host: ProjectFlowActionHost,
-    private val wait: suspend (Long) -> Unit = { delay(it) }
+    private val wait: suspend (Long) -> Unit = { delay(it) },
+    private val httpGet: HttpGetFetcher = HttpsGetFetcher()
 ) {
     data class Report(
         val completedActionIds: List<String>,
@@ -31,9 +101,6 @@ class ProjectFlowExecutor(
         if (!flow.enabled) return Report(emptyList(), error = "Flow is disabled")
         if (!ProjectFlowRuntime.validateActions(flow.actions)) {
             return Report(emptyList(), error = "Flow contains invalid actions")
-        }
-        if (flow.actions.any { it.type == FlowActionType.HTTP_GET }) {
-            return Report(emptyList(), error = "HTTP_GET is not supported by the local action executor")
         }
 
         val completed = mutableListOf<String>()
@@ -55,7 +122,10 @@ class ProjectFlowExecutor(
                     FlowActionType.SET_LAYER_VISIBILITY ->
                         host.setLayerVisibility(action.target, action.value.toBooleanStrict())
                     FlowActionType.START_ANIMATION -> host.startAnimation(action.target)
-                    FlowActionType.HTTP_GET -> error("HTTP_GET is not supported by the local action executor")
+                    FlowActionType.HTTP_GET -> {
+                        val response = httpGet.get(action.value)
+                        host.writeGlobal(action.target, response)
+                    }
                 }
                 completed += action.id
             } catch (cancelled: CancellationException) {
