@@ -1,5 +1,6 @@
 package com.example.data
 
+import java.net.URI
 import java.time.ZonedDateTime
 
 /** Deterministic trigger evaluator. It selects eligible flows; side effects are handled by the app host. */
@@ -12,7 +13,6 @@ object ProjectFlowRuntime {
         val globals: Map<String, Double> = emptyMap()
     )
 
-    /** Returns enabled flows whose configured trigger matches this event. */
     fun matchingFlows(flows: List<ProjectFlow>, event: Event): List<ProjectFlow> =
         flows.filter { flow ->
             flow.enabled && when (flow.trigger) {
@@ -26,19 +26,13 @@ object ProjectFlowRuntime {
                         ?: return@filter false
                     val previous = event.lastTriggeredAtMs[flow.id] ?: return@filter true
                     val nowMs = event.now.toInstant().toEpochMilli()
-                    previous <= Long.MAX_VALUE - interval &&
-                        nowMs >= previous + interval
+                    previous <= Long.MAX_VALUE - interval && nowMs >= previous + interval
                 }
                 FlowTriggerType.CRON -> matchesCron(flow.triggerValue, event.now)
                 FlowTriggerType.FORMULA -> ProjectRuntime.evaluateCondition(flow.triggerValue, event.globals) == true
             }
         }
 
-    /**
-     * Returns only time-based flows due for this scheduler tick.
-     * Cron flows are limited to one execution per matching wall-clock minute,
-     * while interval flows retain their elapsed-time behavior.
-     */
     fun matchingScheduledFlows(flows: List<ProjectFlow>, event: Event): List<ProjectFlow> =
         matchingFlows(flows, event).filter { flow ->
             when (flow.trigger) {
@@ -46,38 +40,39 @@ object ProjectFlowRuntime {
                 FlowTriggerType.CRON -> {
                     val previous = event.lastTriggeredAtMs[flow.id] ?: return@filter true
                     val nowMs = event.now.toInstant().toEpochMilli()
-                    // Do not refire a cron flow if the wall clock moves backwards.
                     nowMs > previous && previous / 60_000L != nowMs / 60_000L
                 }
                 else -> false
             }
         }
 
-    /**
-     * Validates action payloads before handing them to an app-side executor.
-     * This method never performs network, storage, UI, or wallpaper side effects.
-     */
+    /** Validates all payloads before an app-side executor can perform any side effects. */
     fun validateActions(actions: List<ProjectFlowAction>): Boolean {
         if (actions.map { it.id }.distinct().size != actions.size) return false
         return actions.all { action ->
-        if (action.id.isBlank() || action.delayMs < 0L) return@all false
-        when (action.type) {
-            FlowActionType.SET_GLOBAL ->
-                action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))
-            FlowActionType.INCREMENT_GLOBAL ->
-                action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}")) &&
-                    action.value.toDoubleOrNull()?.isFinite() == true
-            FlowActionType.DELAY -> action.delayMs in 0L..300_000L
-            FlowActionType.HTTP_GET -> runCatching {
-                val uri = java.net.URI(action.value)
-                uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null
-            }.getOrDefault(false)
-            FlowActionType.SET_LAYER_VISIBILITY ->
-                action.target.isNotBlank() && action.target.length <= 128 &&
-                    action.value.lowercase() in setOf("true", "false")
-            FlowActionType.START_ANIMATION ->
-                action.target.isNotBlank() && action.target.length <= 128
-        }
+            if (action.id.isBlank() || action.delayMs < 0L) return@all false
+            when (action.type) {
+                FlowActionType.SET_GLOBAL ->
+                    action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))
+                FlowActionType.INCREMENT_GLOBAL ->
+                    action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}")) &&
+                        action.value.toDoubleOrNull()?.isFinite() == true
+                FlowActionType.DELAY -> action.delayMs in 0L..300_000L
+                FlowActionType.HTTP_GET -> {
+                    val validTarget = action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))
+                    val validUrl = runCatching {
+                        val uri = URI(action.value)
+                        uri.scheme.equals("https", ignoreCase = true) &&
+                            !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
+                    }.getOrDefault(false)
+                    validTarget && validUrl
+                }
+                FlowActionType.SET_LAYER_VISIBILITY ->
+                    action.target.isNotBlank() && action.target.length <= 128 &&
+                        action.value.lowercase() in setOf("true", "false")
+                FlowActionType.START_ANIMATION ->
+                    action.target.isNotBlank() && action.target.length <= 128
+            }
         }
     }
 
@@ -94,7 +89,6 @@ object ProjectFlowRuntime {
         if (field.isBlank()) return false
         val tokens = field.split(',')
         if (tokens.any { it.isBlank() }) return false
-
         val parsed = tokens.map { token ->
             val pieces = token.split('/')
             if (pieces.size > 2) return false
@@ -119,9 +113,6 @@ object ProjectFlowRuntime {
             }
             bounds to step
         }
-
-        return parsed.any { (bounds, step) ->
-            value in bounds && (value - bounds.first) % step == 0
-        }
+        return parsed.any { (bounds, step) -> value in bounds && (value - bounds.first) % step == 0 }
     }
 }
