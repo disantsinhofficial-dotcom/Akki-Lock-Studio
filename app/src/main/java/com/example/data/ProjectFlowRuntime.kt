@@ -58,14 +58,16 @@ object ProjectFlowRuntime {
                     action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}")) &&
                         action.value.toDoubleOrNull()?.isFinite() == true
                 FlowActionType.DELAY -> action.delayMs in 0L..300_000L
-                FlowActionType.HTTP_GET -> {
+                FlowActionType.HTTP_GET, FlowActionType.RSS_GET, FlowActionType.XML_XPATH -> {
                     val validTarget = action.target.matches(Regex("[A-Za-z_][A-Za-z0-9_]{0,63}"))
                     val validUrl = runCatching {
                         val uri = URI(action.value)
                         uri.scheme.equals("https", ignoreCase = true) &&
                             !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
                     }.getOrDefault(false)
-                    validTarget && validUrl
+                    val validSelector = action.type != FlowActionType.XML_XPATH ||
+                        (action.selector.isNotBlank() && action.selector.length <= 512)
+                    validTarget && validUrl && validSelector
                 }
                 FlowActionType.SET_LAYER_VISIBILITY ->
                     action.target.isNotBlank() && action.target.length <= 128 &&
