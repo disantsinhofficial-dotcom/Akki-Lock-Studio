@@ -60,7 +60,9 @@ class ProjectDocumentCodecTest {
                     actions = listOf(
                         ProjectFlowAction("hide-clock", FlowActionType.SET_LAYER_VISIBILITY, "clock", "false"),
                         ProjectFlowAction("wait", FlowActionType.DELAY, delayMs = 500L),
-                        ProjectFlowAction("set-mode", FlowActionType.SET_GLOBAL, "theme", "night")
+                        ProjectFlowAction("set-mode", FlowActionType.SET_GLOBAL, "theme", "night"),
+                        ProjectFlowAction("rss", FlowActionType.RSS_GET, "feed_items", "https://example.com/feed.xml"),
+                        ProjectFlowAction("xpath", FlowActionType.XML_XPATH, "temperature", "https://example.com/weather.xml", selector = "/weather/temperature")
                     )
                 )
             )
