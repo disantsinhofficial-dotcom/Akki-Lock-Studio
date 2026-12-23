@@ -121,13 +121,8 @@ object ProjectDocumentCodec {
             require(ProjectFlowRuntime.validateActions(flow.actions)) {
                 "Flow contains invalid action configuration"
             }
-            if (flow.trigger == FlowTriggerType.INTERVAL) {
-                require(flow.triggerValue.toLongOrNull()?.let { it >= 1_000L } == true) {
-                    "Interval triggers must be at least 1000 milliseconds"
-                }
-            }
-            if (flow.trigger == FlowTriggerType.FORMULA) {
-                require(flow.triggerValue.isNotBlank()) { "Formula triggers need an expression" }
+            require(ProjectFlowRuntime.validateFlow(flow)) {
+                "Flow contains an invalid trigger or action configuration"
             }
         }
         require(document.assets.none { it.relativePath.startsWith("/") || it.relativePath.split('/').any { part -> part == ".." } }) {
