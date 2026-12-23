@@ -1,4 +1,4 @@
-name: Verify Akki Lock Studio (No APK Distribution)
+name: Verify Akki Lock Studio (No APK Build)
 
 on:
   push:
@@ -27,28 +27,12 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Create temporary debug keystore for compile verification
-        run: |
-          keytool -genkey -v \
-            -keystore ./debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
 
-      - name: Compile and verify debug APK internally
-        run: |
-          gradle :app:assembleDebug --stacktrace --no-daemon
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK_PATH"
-          echo "Internal compile verification passed. APK is not uploaded or published."
+      - name: Compile Kotlin sources without packaging an APK
+        run: gradle :app:compileDebugKotlin --stacktrace --no-daemon
 
-      # Deliberately no artifact upload and no GitHub Release during development.
-      # A distributable APK is created only after the full feature checklist is complete
+      # No APK assembly, artifact upload, or GitHub Release during development.
+      # A distributable APK is created only after all required features are complete
       # and the user explicitly approves the final release.
