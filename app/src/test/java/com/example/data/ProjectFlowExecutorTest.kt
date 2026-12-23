@@ -220,7 +220,7 @@ class ProjectFlowExecutorTest {
         assertTrue(report.succeeded)
         assertEquals(listOf("https://example.com/feed.xml"), urls)
         assertEquals(
-            """[{"title":"News & Updates","description":"Quote: \\"hello\\"","link":"https://example.com/story"}]""",
+            """[{"title":"News & Updates","description":"Quote: \"hello\"","link":"https://example.com/story"}]""",
             host.globals["feed_items"]
         )
     }
