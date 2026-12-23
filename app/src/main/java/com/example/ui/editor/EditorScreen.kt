@@ -306,6 +306,8 @@ fun EditorScreen(
     onReplaceLayers: (List<LayerModel>) -> Unit,
     globals: List<ProjectGlobal>,
     onUpdateGlobals: (List<ProjectGlobal>) -> Unit,
+    flows: List<ProjectFlow>,
+    onUpdateFlows: (List<ProjectFlow>) -> Unit,
     canvas: ProjectCanvas,
     onUpdateCanvas: (ProjectCanvas) -> Unit,
     onBack: () -> Unit
