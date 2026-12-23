@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     var projects by remember { mutableStateOf<List<ProjectEntity>>(emptyList()) }
                     var currentProject by remember { mutableStateOf<ProjectEntity?>(null) }
                     var currentLayers by remember { mutableStateOf<List<LayerModel>>(emptyList()) }
+                    var currentFlows by remember { mutableStateOf<List<ProjectFlow>>(emptyList()) }
                     var currentCanvas by remember { mutableStateOf(ProjectCanvas()) }
 
                     // Load projects from Room
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
                             ProjectDocumentCodec.decode(project.jsonDocument)
                         }.getOrNull()
                         currentCanvas = document?.canvas ?: ProjectCanvas()
+                        currentFlows = document?.flows ?: emptyList()
                         currentLayers = document?.layers ?: runCatching {
                             layerAdapter.fromJson(project.jsonLayers) ?: emptyList()
                         }.getOrDefault(emptyList())
@@ -141,6 +143,23 @@ class MainActivity : ComponentActivity() {
                         getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
                             .edit()
                             .putString(com.example.wallpaper.AkkiWallpaperService.KEY_GLOBALS, encodeWallpaperGlobals(newGlobals))
+                            .apply()
+                        lifecycleScope.launch { dao.updateProject(updated) }
+                    }
+
+                    fun saveCurrentProjectFlows(newFlows: List<ProjectFlow>) {
+                        currentFlows = newFlows
+                        val proj = currentProject ?: return
+                        val previousDocument = runCatching { ProjectDocumentCodec.decode(proj.jsonDocument) }
+                            .getOrElse { ProjectDocumentCodec.fromLegacyLayers(currentLayers) }
+                        val updated = proj.copy(
+                            jsonDocument = ProjectDocumentCodec.encode(previousDocument.copy(flows = newFlows)),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        currentProject = updated
+                        getSharedPreferences(com.example.wallpaper.AkkiWallpaperService.PREFS, MODE_PRIVATE)
+                            .edit()
+                            .putString(com.example.wallpaper.AkkiWallpaperService.KEY_FLOWS, flowAdapter.toJson(newFlows))
                             .apply()
                         lifecycleScope.launch { dao.updateProject(updated) }
                     }
@@ -237,6 +256,8 @@ class MainActivity : ComponentActivity() {
                             },
                             globals = currentProject?.let { runCatching { ProjectDocumentCodec.decode(it.jsonDocument).globals }.getOrDefault(emptyList()) } ?: emptyList(),
                             onUpdateGlobals = ::saveCurrentProjectGlobals,
+                            flows = currentFlows,
+                            onUpdateFlows = ::saveCurrentProjectFlows,
                             canvas = currentCanvas,
                             onUpdateCanvas = ::saveCurrentProjectCanvas,
                             onBack = { currentScreen = "dashboard" }
