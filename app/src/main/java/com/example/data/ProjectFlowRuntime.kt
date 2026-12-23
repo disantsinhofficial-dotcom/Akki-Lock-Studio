@@ -46,6 +46,54 @@ object ProjectFlowRuntime {
             }
         }
 
+    /** Validates a complete flow before it is saved or exposed as executable. */
+    fun validateFlow(flow: ProjectFlow): Boolean {
+        if (flow.id.isBlank() || flow.name.isBlank() || !validateActions(flow.actions)) return false
+        return when (flow.trigger) {
+            FlowTriggerType.MANUAL -> true
+            FlowTriggerType.TOUCH -> flow.triggerValue == "*" ||
+                flow.triggerValue.matches(Regex("[A-Za-z0-9_.:-]{1,128}"))
+            FlowTriggerType.INTERVAL -> flow.triggerValue.toLongOrNull()?.let { it >= 1_000L } == true
+            FlowTriggerType.CRON -> isValidCron(flow.triggerValue)
+            FlowTriggerType.FORMULA -> flow.triggerValue.isNotBlank() && flow.triggerValue.length <= 256
+        }
+    }
+
+    fun validateFlows(flows: List<ProjectFlow>): Boolean =
+        flows.map { it.id }.distinct().size == flows.size && flows.all(::validateFlow)
+
+    /** Checks cron syntax independently of the current date/time. */
+    fun isValidCron(expression: String): Boolean {
+        val fields = expression.trim().split(Regex("\\s+"))
+        if (fields.size != 5) return false
+        val limits = listOf(0..59, 0..23, 1..31, 1..12, 0..6)
+        return fields.indices.all { index ->
+            val field = fields[index]
+            if (field.isBlank()) return@all false
+            field.split(',').all { token ->
+                if (token.isBlank()) return@all false
+                val pieces = token.split('/')
+                if (pieces.size > 2) return@all false
+                val step = if (pieces.size == 2) pieces[1].toIntOrNull() else 1
+                if (step == null || step <= 0) return@all false
+                val base = pieces[0]
+                when {
+                    base == "*" -> true
+                    base.contains('-') -> {
+                        val ends = base.split('-')
+                        if (ends.size != 2) false else {
+                            val start = ends[0].toIntOrNull()
+                            val end = ends[1].toIntOrNull()
+                            start != null && end != null && start in limits[index] &&
+                                end in limits[index] && start <= end
+                        }
+                    }
+                    else -> base.toIntOrNull()?.let { it in limits[index] } == true
+                }
+            }
+        }
+    }
+
     /** Validates all payloads before an app-side executor can perform any side effects. */
     fun validateActions(actions: List<ProjectFlowAction>): Boolean {
         if (actions.map { it.id }.distinct().size != actions.size) return false
