@@ -117,6 +117,25 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun validatesFlowTriggerConfigurationBeforeSave() {
+        assertTrue(ProjectFlowRuntime.validateFlow(ProjectFlow("manual", "Manual")))
+        assertTrue(ProjectFlowRuntime.validateFlow(ProjectFlow("touch", "Touch", trigger = FlowTriggerType.TOUCH, triggerValue = "*")))
+        assertFalse(ProjectFlowRuntime.validateFlow(ProjectFlow("touch-bad", "Touch", trigger = FlowTriggerType.TOUCH)))
+        assertTrue(ProjectFlowRuntime.validateFlow(ProjectFlow("interval", "Interval", trigger = FlowTriggerType.INTERVAL, triggerValue = "1000")))
+        assertFalse(ProjectFlowRuntime.validateFlow(ProjectFlow("interval-bad", "Interval", trigger = FlowTriggerType.INTERVAL, triggerValue = "999")))
+        assertTrue(ProjectFlowRuntime.validateFlow(ProjectFlow("cron", "Cron", trigger = FlowTriggerType.CRON, triggerValue = "*/5 7 * 1-12 1,3,5")))
+        assertFalse(ProjectFlowRuntime.validateFlow(ProjectFlow("cron-bad", "Cron", trigger = FlowTriggerType.CRON, triggerValue = "70 7 * * *")))
+        assertFalse(ProjectFlowRuntime.validateFlow(ProjectFlow("formula-bad", "Formula", trigger = FlowTriggerType.FORMULA)))
+    }
+
+    @Test
+    fun validatesAllFlowsAndRejectsDuplicateFlowIds() {
+        val flow = ProjectFlow("same", "Valid")
+        assertTrue(ProjectFlowRuntime.validateFlows(listOf(flow)))
+        assertFalse(ProjectFlowRuntime.validateFlows(listOf(flow, flow.copy(name = "Duplicate"))))
+    }
+
+    @Test
     fun rejectsDuplicateActionIdsBeforeExecution() {
         assertFalse(ProjectFlowRuntime.validateActions(listOf(
             ProjectFlowAction("same", FlowActionType.SET_GLOBAL, target = "first", value = "1"),
