@@ -21,6 +21,21 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun manualTriggerRunsOnlyEnabledManualFlowsWhenRequested() {
+        val manual = ProjectFlow("manual", "Manual")
+        val disabled = ProjectFlow("disabled", "Disabled", enabled = false)
+        val touch = ProjectFlow("touch", "Touch", trigger = FlowTriggerType.TOUCH, triggerValue = "*")
+        assertEquals(
+            listOf(manual),
+            ProjectFlowRuntime.matchingFlows(
+                listOf(manual, disabled, touch),
+                ProjectFlowRuntime.Event(manual = true, now = now)
+            )
+        )
+        assertTrue(ProjectFlowRuntime.matchingFlows(listOf(manual), ProjectFlowRuntime.Event(now = now)).isEmpty())
+    }
+
+    @Test
     fun intervalTriggerHonorsLastRunAndFormulaTriggerUsesGlobals() {
         val interval = ProjectFlow("i", "Every minute", trigger = FlowTriggerType.INTERVAL, triggerValue = "60000")
         val formula = ProjectFlow("f", "Battery", trigger = FlowTriggerType.FORMULA, triggerValue = "battery < 20")
