@@ -46,7 +46,8 @@ import java.util.UUID
 fun FlowStudioPanel(
     flows: List<ProjectFlow>,
     layers: List<LayerModel>,
-    onUpdateFlows: (List<ProjectFlow>) -> Unit
+    onUpdateFlows: (List<ProjectFlow>) -> Unit,
+    onRunFlow: (String) -> Unit
 ) {
     Column(
         Modifier.fillMaxWidth().height(205.dp).verticalScroll(rememberScrollState()),
@@ -88,6 +89,7 @@ fun FlowStudioPanel(
                         )
                         TextButton(onClick = { onUpdateFlows(flows.filterNot { it.id == flow.id }) }) { Text("Delete") }
                     }
+                    val valid = ProjectFlowRuntime.validateFlow(flow)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Trigger:", color = Color.White, fontSize = 10.sp)
                         Spacer(Modifier.width(6.dp))
@@ -111,6 +113,12 @@ fun FlowStudioPanel(
                                     }
                                 )
                             }
+                        }
+                        if (flow.trigger == FlowTriggerType.MANUAL) {
+                            OutlinedButton(
+                                onClick = { onRunFlow(flow.id) },
+                                enabled = flow.enabled && valid
+                            ) { Text("Run now") }
                         }
                     }
                     if (flow.trigger != FlowTriggerType.MANUAL) {
@@ -227,7 +235,6 @@ fun FlowStudioPanel(
                         onUpdateFlows(flows.map { if (it.id == flow.id) it.copy(actions = it.actions + action) else it })
                     }) { Text("Add action") }
 
-                    val valid = ProjectFlowRuntime.validateFlow(flow)
                     Text(
                         if (valid) "${flow.actions.size} actions · configuration valid"
                         else "Check trigger and action settings: layer ID, interval, cron, formula, target, HTTPS URL or XPath.",
