@@ -24,7 +24,18 @@ class ProjectBundleCodecTest {
                     LayerModel(id = "gif", name = "GIF", type = LayerType.GIF, assetPath = gif.absolutePath),
                     LayerModel(id = "clock", name = "Clock", type = LayerType.CLOCK, letterSpacing = 2.5f, lineSpacing = 1.4f, paragraphSpacing = 16f, textDecoration = "UNDERLINE_STRIKETHROUGH", textOverflowMode = "SHRINK", textMaxLines = 3, textMinFontSize = 11.5f)
                 ),
-                globals = listOf(ProjectGlobal("accent", "#FFFFFFFF"))
+                globals = listOf(ProjectGlobal("accent", "#FFFFFFFF")),
+                flows = listOf(
+                    ProjectFlow(
+                        "weather-feed", "Weather feed",
+                        trigger = FlowTriggerType.INTERVAL,
+                        triggerValue = "60000",
+                        actions = listOf(
+                            ProjectFlowAction("rss", FlowActionType.RSS_GET, "feed_items", "https://example.com/feed.xml"),
+                            ProjectFlowAction("xpath", FlowActionType.XML_XPATH, "temperature", "https://example.com/weather.xml", selector = "/weather/temperature")
+                        )
+                    )
+                )
             )
             val archive = ByteArrayOutputStream()
 
@@ -33,6 +44,7 @@ class ProjectBundleCodecTest {
 
             assertEquals(document.layers.map { it.id }, restored.layers.map { it.id })
             assertEquals(document.globals, restored.globals)
+            assertEquals(document.flows, restored.flows)
             assertEquals(document.layers[2].letterSpacing, restored.layers[2].letterSpacing)
             assertEquals(document.layers[2].lineSpacing, restored.layers[2].lineSpacing)
             assertEquals(document.layers[2].paragraphSpacing, restored.layers[2].paragraphSpacing)
