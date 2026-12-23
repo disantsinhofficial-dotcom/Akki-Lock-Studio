@@ -227,9 +227,10 @@ fun FlowStudioPanel(
                         onUpdateFlows(flows.map { if (it.id == flow.id) it.copy(actions = it.actions + action) else it })
                     }) { Text("Add action") }
 
-                    val valid = ProjectFlowRuntime.validateActions(flow.actions)
+                    val valid = ProjectFlowRuntime.validateFlow(flow)
                     Text(
-                        if (valid) "${flow.actions.size} actions · configuration valid" else "Check action fields: target, HTTPS URL, XPath or delay.",
+                        if (valid) "${flow.actions.size} actions · configuration valid"
+                        else "Check trigger and action settings: layer ID, interval, cron, formula, target, HTTPS URL or XPath.",
                         color = if (valid) Color(0xFF80CBC4) else Color(0xFFFF8A80),
                         fontSize = 9.sp
                     )
