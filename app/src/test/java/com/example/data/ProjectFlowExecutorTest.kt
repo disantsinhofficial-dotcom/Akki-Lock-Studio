@@ -201,4 +201,62 @@ class ProjectFlowExecutorTest {
         assertEquals("remote", host.globals["remote_data"])
         assertEquals("finished", host.globals["state"])
     }
+
+    @Test
+    fun rssGetFetchesFeedAndStoresEscapedItemsAsJsonGlobal() = runBlocking {
+        val host = FakeHost()
+        val urls = mutableListOf<String>()
+        val fetcher = object : HttpGetFetcher {
+            override suspend fun get(url: String): String {
+                urls += url
+                return """<rss><channel><item><title>News &amp; Updates</title><description>Quote: "hello"</description><link>https://example.com/story</link></item></channel></rss>"""
+            }
+        }
+        val flow = ProjectFlow(
+            id = "rss", name = "RSS feed",
+            actions = listOf(ProjectFlowAction("rss", FlowActionType.RSS_GET, "feed_items", "https://example.com/feed.xml"))
+        )
+        val report = ProjectFlowExecutor(host, httpGet = fetcher).execute(flow)
+        assertTrue(report.succeeded)
+        assertEquals(listOf("https://example.com/feed.xml"), urls)
+        assertEquals(
+            """[{"title":"News & Updates","description":"Quote: \\"hello\\"","link":"https://example.com/story"}]""",
+            host.globals["feed_items"]
+        )
+    }
+
+    @Test
+    fun xmlXPathFetchesDocumentAndStoresSelectedText() = runBlocking {
+        val host = FakeHost()
+        val fetcher = object : HttpGetFetcher {
+            override suspend fun get(url: String): String =
+                """<weather><current><temperature>24</temperature></current></weather>"""
+        }
+        val flow = ProjectFlow(
+            id = "xml", name = "XML value",
+            actions = listOf(ProjectFlowAction(
+                "xpath", FlowActionType.XML_XPATH, "temperature",
+                "https://example.com/weather.xml", selector = "/weather/current/temperature"
+            ))
+        )
+        val report = ProjectFlowExecutor(host, httpGet = fetcher).execute(flow)
+        assertTrue(report.succeeded)
+        assertEquals("24", host.globals["temperature"])
+    }
+
+    @Test
+    fun rssNetworkFailureDoesNotWriteTargetGlobal() = runBlocking {
+        val host = FakeHost()
+        val fetcher = object : HttpGetFetcher {
+            override suspend fun get(url: String): String = error("Feed unavailable")
+        }
+        val flow = ProjectFlow(
+            id = "rss-fail", name = "RSS failure",
+            actions = listOf(ProjectFlowAction("rss", FlowActionType.RSS_GET, "feed", "https://example.com/feed.xml"))
+        )
+        val report = ProjectFlowExecutor(host, httpGet = fetcher).execute(flow)
+        assertFalse(report.succeeded)
+        assertEquals("rss", report.failedActionId)
+        assertTrue(host.globals.isEmpty())
+    }
 }
