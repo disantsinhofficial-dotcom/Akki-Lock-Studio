@@ -39,6 +39,7 @@ import java.io.File
 import com.example.data.AddItemCatalog
 import com.example.data.TouchAction
 import com.example.data.ProjectGlobal
+import com.example.data.ProjectFlow
 import com.example.data.ProjectDocument
 import com.example.data.ProjectCanvas
 import com.example.data.ProjectBundleCodec
@@ -280,6 +281,7 @@ private fun WeatherLayerPreview(layer: LayerModel) {
 private data class EditorHistorySnapshot(
     val layers: List<LayerModel>,
     val globals: List<ProjectGlobal>,
+    val flows: List<ProjectFlow>,
     val canvas: ProjectCanvas
 )
 
@@ -288,6 +290,7 @@ private enum class EditorTab(val label: String, val icon: androidx.compose.ui.gr
     BACKGROUND("Background", Icons.Default.Wallpaper),
     TOUCH("Touch", Icons.Default.TouchApp),
     GLOBALS("Globals", Icons.Default.Tune),
+    FLOWS("Flows", Icons.Default.Sync),
     ANIMATIONS("Animations", Icons.Default.Animation),
     ASSETS("Assets", Icons.Default.Collections)
 }
@@ -312,9 +315,9 @@ fun EditorScreen(
     var historyCursor by remember { mutableIntStateOf(-1) }
     var skipHistoryCapture by remember { mutableStateOf(false) }
 
-    LaunchedEffect(layers, globals, canvas) {
+    LaunchedEffect(layers, globals, flows, canvas) {
         delay(300)
-        val snapshot = EditorHistorySnapshot(layers.toList(), globals.toList(), canvas)
+        val snapshot = EditorHistorySnapshot(layers.toList(), globals.toList(), flows.toList(), canvas)
         if (skipHistoryCapture) {
             skipHistoryCapture = false
         } else if (history.getOrNull(historyCursor) != snapshot) {
@@ -328,6 +331,7 @@ fun EditorScreen(
         skipHistoryCapture = true
         onReplaceLayers(snapshot.layers)
         onUpdateGlobals(snapshot.globals)
+        onUpdateFlows(snapshot.flows)
         onUpdateCanvas(snapshot.canvas)
         selectedId = snapshot.layers.firstOrNull()?.id
     }
@@ -793,7 +797,7 @@ fun EditorScreen(
     }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) runCatching {
-            val document = ProjectDocument(layers = layers, globals = globals, canvas = canvas)
+            val document = ProjectDocument(layers = layers, globals = globals, flows = flows, canvas = canvas)
             context.contentResolver.openOutputStream(uri)?.let { output ->
                 ProjectBundleCodec.write(document, context.filesDir, output)
             }
@@ -807,6 +811,7 @@ fun EditorScreen(
             } ?: error("Could not read project archive")
             onReplaceLayers(imported.layers)
             onUpdateGlobals(imported.globals)
+            onUpdateFlows(imported.flows)
             onUpdateCanvas(imported.canvas)
             backgroundAssetPath = imported.canvas.backgroundAssetPath
             wallpaperPrefs.edit().putString("background_asset", imported.canvas.backgroundAssetPath).apply()
@@ -1776,6 +1781,11 @@ fun EditorScreen(
                                 OutlinedTextField(value = layer.formula, onValueChange = { onUpdateLayer(layer.copy(formula = it)) }, label = { Text("Selected progress formula") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             }
                         }
+                        EditorTab.FLOWS -> FlowStudioPanel(
+                            flows = flows,
+                            layers = layers,
+                            onUpdateFlows = onUpdateFlows
+                        )
                         EditorTab.ANIMATIONS -> {
                             Text("ANIMATIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(if (selected == null) "Select an item to assign an animation." else "Selected: " + selected.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
