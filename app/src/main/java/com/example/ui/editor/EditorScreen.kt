@@ -1786,7 +1786,12 @@ fun EditorScreen(
                         EditorTab.FLOWS -> FlowStudioPanel(
                             flows = flows,
                             layers = layers,
-                            onUpdateFlows = onUpdateFlows
+                            onUpdateFlows = onUpdateFlows,
+                            onRunFlow = { flowId ->
+                                wallpaperPrefs.edit()
+                                    .putString(com.example.wallpaper.AkkiWallpaperService.KEY_MANUAL_FLOW_REQUEST, flowId)
+                                    .apply()
+                            }
                         )
                         EditorTab.ANIMATIONS -> {
                             Text("ANIMATIONS", color = Color(0xFFE6E6E6), fontWeight = FontWeight.Bold, fontSize = 11.sp)
