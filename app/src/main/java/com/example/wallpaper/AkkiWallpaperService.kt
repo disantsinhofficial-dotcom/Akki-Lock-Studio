@@ -133,7 +133,21 @@ class AkkiWallpaperService : WallpaperService() {
             }
         }
 
-        private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_MANUAL_FLOW_REQUEST) {
+                val requestedId = prefs.getString(KEY_MANUAL_FLOW_REQUEST, null)
+                if (!requestedId.isNullOrBlank()) {
+                    prefs.edit().remove(KEY_MANUAL_FLOW_REQUEST).apply()
+                    val flows = runCatching {
+                        flowAdapter.fromJson(prefs.getString(KEY_FLOWS, "[]") ?: "[]") ?: emptyList()
+                    }.getOrDefault(emptyList())
+                    val flow = ProjectFlowRuntime.matchingFlows(
+                        flows,
+                        ProjectFlowRuntime.Event(manual = true, globals = projectGlobals(projectLayers()))
+                    ).firstOrNull { it.id == requestedId }
+                    if (flow != null) flowScope.launch { ProjectFlowExecutor(flowActionHost).execute(flow) }
+                }
+            }
             if (key == KEY_FLOWS) {
                 handler.post {
                     handler.removeCallbacks(scheduledFlowTick)
@@ -1154,6 +1168,7 @@ class AkkiWallpaperService : WallpaperService() {
         const val KEY_LAYERS = "active_layers_json"
         const val KEY_GLOBALS = "active_globals_json"
         const val KEY_FLOWS = "active_flows_json"
+        const val KEY_MANUAL_FLOW_REQUEST = "manual_flow_request"
         const val KEY_MUSIC_TITLE = "active_music_title"
         const val KEY_MUSIC_ARTIST = "active_music_artist"
         const val KEY_MUSIC_ALBUM = "active_music_album"
