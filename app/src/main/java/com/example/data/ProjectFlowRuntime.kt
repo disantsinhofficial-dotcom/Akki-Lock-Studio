@@ -5,6 +5,26 @@ import java.time.ZonedDateTime
 
 /** Deterministic trigger evaluator. It selects eligible flows; side effects are handled by the app host. */
 object ProjectFlowRuntime {
+    private val claimedManualRequestIds = LinkedHashSet<String>()
+
+    /**
+     * A live wallpaper may have more than one Engine listening to the same
+     * preferences (for example, preview and active wallpaper). Claim each
+     * editor-issued request once per app process so only one Engine executes it.
+     */
+    @Synchronized
+    fun claimManualRequest(requestId: String): Boolean {
+        if (requestId.isBlank() || !claimedManualRequestIds.add(requestId)) return false
+        if (claimedManualRequestIds.size > 128) {
+            val oldest = claimedManualRequestIds.iterator()
+            if (oldest.hasNext()) {
+                oldest.next()
+                oldest.remove()
+            }
+        }
+        return true
+    }
+
     data class Event(
         val manual: Boolean = false,
         val touchedLayerId: String? = null,
