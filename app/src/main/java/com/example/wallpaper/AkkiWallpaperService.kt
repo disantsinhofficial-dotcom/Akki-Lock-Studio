@@ -135,17 +135,24 @@ class AkkiWallpaperService : WallpaperService() {
 
         private val projectPreferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == KEY_MANUAL_FLOW_REQUEST) {
-                val requestedId = prefs.getString(KEY_MANUAL_FLOW_REQUEST, null)
-                if (!requestedId.isNullOrBlank()) {
+                val requestPayload = prefs.getString(KEY_MANUAL_FLOW_REQUEST, null)
+                if (!requestPayload.isNullOrBlank()) {
                     prefs.edit().remove(KEY_MANUAL_FLOW_REQUEST).apply()
-                    val flows = runCatching {
-                        flowAdapter.fromJson(prefs.getString(KEY_FLOWS, "[]") ?: "[]") ?: emptyList()
-                    }.getOrDefault(emptyList())
-                    val flow = ProjectFlowRuntime.matchingFlows(
-                        flows,
-                        ProjectFlowRuntime.Event(manual = true, globals = projectGlobals(projectLayers()))
-                    ).firstOrNull { it.id == requestedId }
-                    if (flow != null) flowScope.launch { ProjectFlowExecutor(flowActionHost).execute(flow) }
+                    val request = runCatching { org.json.JSONObject(requestPayload) }.getOrNull()
+                    val requestId = request?.optString("requestId").orEmpty()
+                    val requestedFlowId = request?.optString("flowId").orEmpty()
+                    if (request != null && requestedFlowId.isNotBlank() &&
+                        ProjectFlowRuntime.claimManualRequest(requestId)
+                    ) {
+                        val flows = runCatching {
+                            flowAdapter.fromJson(prefs.getString(KEY_FLOWS, "[]") ?: "[]") ?: emptyList()
+                        }.getOrDefault(emptyList())
+                        val flow = ProjectFlowRuntime.matchingFlows(
+                            flows,
+                            ProjectFlowRuntime.Event(manual = true, globals = projectGlobals(projectLayers()))
+                        ).firstOrNull { it.id == requestedFlowId }
+                        if (flow != null) flowScope.launch { ProjectFlowExecutor(flowActionHost).execute(flow) }
+                    }
                 }
             }
             if (key == KEY_FLOWS) {
