@@ -1788,8 +1788,11 @@ fun EditorScreen(
                             layers = layers,
                             onUpdateFlows = onUpdateFlows,
                             onRunFlow = { flowId ->
+                                val request = org.json.JSONObject()
+                                    .put("requestId", java.util.UUID.randomUUID().toString())
+                                    .put("flowId", flowId)
                                 wallpaperPrefs.edit()
-                                    .putString(com.example.wallpaper.AkkiWallpaperService.KEY_MANUAL_FLOW_REQUEST, flowId)
+                                    .putString(com.example.wallpaper.AkkiWallpaperService.KEY_MANUAL_FLOW_REQUEST, request.toString())
                                     .apply()
                             }
                         )
