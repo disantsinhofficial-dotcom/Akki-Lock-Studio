@@ -175,4 +175,12 @@ class ProjectFlowRuntimeTest {
             ProjectFlowAction("bad", FlowActionType.DELAY, delayMs = 600_000)
         )))
     }
+    @Test
+    fun manualRequestGateClaimsEachRequestOnlyOnceAcrossEngines() {
+        val requestId = "manual-request-${java.util.UUID.randomUUID()}"
+        assertTrue(ProjectFlowRuntime.claimManualRequest(requestId))
+        assertFalse(ProjectFlowRuntime.claimManualRequest(requestId))
+        assertTrue(ProjectFlowRuntime.claimManualRequest("$requestId-next"))
+    }
+
 }
