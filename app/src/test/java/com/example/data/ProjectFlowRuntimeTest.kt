@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 class ProjectFlowRuntimeTest {
     private val now = ZonedDateTime.of(2026, 12, 12, 7, 0, 0, 0, ZoneId.of("Asia/Kolkata"))
@@ -181,6 +183,30 @@ class ProjectFlowRuntimeTest {
         assertTrue(ProjectFlowRuntime.claimManualRequest(requestId))
         assertFalse(ProjectFlowRuntime.claimManualRequest(requestId))
         assertTrue(ProjectFlowRuntime.claimManualRequest("$requestId-next"))
+        assertFalse(ProjectFlowRuntime.claimManualRequest(""))
+    }
+
+    @Test
+    fun manualRequestGateAllowsOnlyOneConcurrentEngineToClaimRequest() {
+        val requestId = "concurrent-manual-request-${java.util.UUID.randomUUID()}"
+        val workers = 12
+        val ready = CountDownLatch(workers)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(workers)
+        try {
+            val attempts = (0 until workers).map {
+                executor.submit<Boolean> {
+                    ready.countDown()
+                    start.await()
+                    ProjectFlowRuntime.claimManualRequest(requestId)
+                }
+            }
+            ready.await()
+            start.countDown()
+            assertEquals(1, attempts.count { it.get() })
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
 }
