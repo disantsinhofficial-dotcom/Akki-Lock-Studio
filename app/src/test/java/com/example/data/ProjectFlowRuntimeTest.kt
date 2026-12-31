@@ -120,6 +120,14 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun cronSupportsStepFromExplicitStartingValue() {
+        val atMinuteFive = now.withMinute(5)
+        val atMinuteTen = now.withMinute(10)
+        assertTrue(ProjectFlowRuntime.matchesCron("5/15 7 * * *", atMinuteFive))
+        assertFalse(ProjectFlowRuntime.matchesCron("5/15 7 * * *", atMinuteTen))
+    }
+
+    @Test
     fun cronDoesNotRefireWhenWallClockMovesBackwards() {
         val cron = ProjectFlow("cron", "At seven", trigger = FlowTriggerType.CRON, triggerValue = "0 7 * * *")
         val nowMs = now.toInstant().toEpochMilli()
