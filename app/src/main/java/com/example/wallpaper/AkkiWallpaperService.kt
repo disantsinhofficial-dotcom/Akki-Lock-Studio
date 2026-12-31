@@ -123,10 +123,20 @@ class AkkiWallpaperService : WallpaperService() {
                 )
                 if (due.isNotEmpty()) {
                     val timestamp = now.toInstant().toEpochMilli()
-                    due.forEach { flow -> lastRunsJson.put(flow.id, timestamp) }
-                    prefs.edit().putString(KEY_FLOW_LAST_RUNS, lastRunsJson.toString()).apply()
-                    due.forEach { flow ->
-                        flowScope.launch { ProjectFlowExecutor(flowActionHost).execute(flow) }
+                    val claimed = due.filter { flow ->
+                        val occurrenceKey = ProjectFlowRuntime.scheduledOccurrenceKey(
+                            flow,
+                            lastRuns[flow.id],
+                            now
+                        ) ?: return@filter false
+                        ProjectFlowRuntime.claimScheduledOccurrence(flow.id, occurrenceKey)
+                    }
+                    if (claimed.isNotEmpty()) {
+                        claimed.forEach { flow -> lastRunsJson.put(flow.id, timestamp) }
+                        prefs.edit().putString(KEY_FLOW_LAST_RUNS, lastRunsJson.toString()).apply()
+                        claimed.forEach { flow ->
+                            flowScope.launch { ProjectFlowExecutor(flowActionHost).execute(flow) }
+                        }
                     }
                 }
                 handler.postDelayed(this, SCHEDULED_FLOW_TICK_MS)
