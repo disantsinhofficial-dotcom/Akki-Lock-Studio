@@ -114,7 +114,7 @@ object ProjectFlowRuntime {
     fun isValidCron(expression: String): Boolean {
         val fields = expression.trim().split(Regex("\\s+"))
         if (fields.size != 5) return false
-        val limits = listOf(0..59, 0..23, 1..31, 1..12, 0..6)
+        val limits = listOf(0..59, 0..23, 1..31, 1..12, 0..7)
         return fields.indices.all { index ->
             val field = fields[index]
             if (field.isBlank()) return@all false
@@ -179,7 +179,7 @@ object ProjectFlowRuntime {
         val fields = expression.trim().split(Regex("\\s+"))
         if (fields.size != 5) return false
         val values = listOf(time.minute, time.hour, time.dayOfMonth, time.monthValue, time.dayOfWeek.value % 7)
-        val limits = listOf(0..59, 0..23, 1..31, 1..12, 0..6)
+        val limits = listOf(0..59, 0..23, 1..31, 1..12, 0..7)
         return fields.indices.all { index -> matchesCronField(fields[index], values[index], limits[index]) }
     }
 
@@ -206,7 +206,8 @@ object ProjectFlowRuntime {
                 else -> {
                     val number = base.toIntOrNull() ?: return false
                     if (number !in range) return false
-                    if (pieces.size == 2) number..range.last else number..number
+                    if (range.first == 0 && range.last == 7 && number == 7) 0..0
+                    else if (pieces.size == 2) number..range.last else number..number
                 }
             }
             bounds to step
