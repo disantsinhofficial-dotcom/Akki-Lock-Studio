@@ -6,6 +6,34 @@ import java.time.ZonedDateTime
 /** Deterministic trigger evaluator. It selects eligible flows; side effects are handled by the app host. */
 object ProjectFlowRuntime {
     private val claimedManualRequestIds = LinkedHashSet<String>()
+    private val claimedScheduledOccurrences = LinkedHashSet<String>()
+
+    /** Claim each scheduled flow occurrence once across wallpaper Engines. */
+    @Synchronized
+    fun claimScheduledOccurrence(flowId: String, occurrenceKey: String): Boolean {
+        if (flowId.isBlank() || occurrenceKey.isBlank()) return false
+        val key = flowId + "|" + occurrenceKey
+        if (!claimedScheduledOccurrences.add(key)) return false
+        if (claimedScheduledOccurrences.size > 256) {
+            val oldest = claimedScheduledOccurrences.iterator()
+            if (oldest.hasNext()) { oldest.next(); oldest.remove() }
+        }
+        return true
+    }
+
+    fun scheduledOccurrenceKey(flow: ProjectFlow, lastTriggeredAtMs: Long?, now: ZonedDateTime): String? {
+        return when (flow.trigger) {
+            FlowTriggerType.INTERVAL -> {
+                val interval = flow.triggerValue.toLongOrNull()?.takeIf { it >= 1_000L } ?: return null
+                if (lastTriggeredAtMs == null) "interval:first" else {
+                    if (lastTriggeredAtMs > Long.MAX_VALUE - interval) return null
+                    "interval:" + (lastTriggeredAtMs + interval)
+                }
+            }
+            FlowTriggerType.CRON -> "cron:" + (now.toInstant().toEpochMilli() / 60_000L)
+            else -> null
+        }
+    }
 
     /**
      * A live wallpaper may have more than one Engine listening to the same
