@@ -77,6 +77,15 @@ class ProjectFlowRuntimeTest {
     }
 
     @Test
+    fun cronAcceptsBothSundayRepresentations() {
+        val sunday = now.with(java.time.DayOfWeek.SUNDAY).withHour(7).withMinute(0)
+        assertTrue(ProjectFlowRuntime.isValidCron("0 7 * * 0"))
+        assertTrue(ProjectFlowRuntime.isValidCron("0 7 * * 7"))
+        assertTrue(ProjectFlowRuntime.matchesCron("0 7 * * 0", sunday))
+        assertTrue(ProjectFlowRuntime.matchesCron("0 7 * * 7", sunday))
+    }
+
+    @Test
     fun cronSupportsListsRangesAndStepsInProvidedTimezone() {
         assertTrue(ProjectFlowRuntime.matchesCron("0 7 * * *", now))
         assertTrue(ProjectFlowRuntime.matchesCron("0,15,30,45 7 * 12 *", now))
