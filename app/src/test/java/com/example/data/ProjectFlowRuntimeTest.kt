@@ -186,6 +186,63 @@ class ProjectFlowRuntimeTest {
         )))
     }
     @Test
+    fun scheduledOccurrenceGateClaimsEachOccurrenceOnlyOnceAcrossEngines() {
+        val flowId = "interval-" + java.util.UUID.randomUUID()
+        assertTrue(ProjectFlowRuntime.claimScheduledOccurrence(flowId, "interval:60000"))
+        assertFalse(ProjectFlowRuntime.claimScheduledOccurrence(flowId, "interval:60000"))
+        assertTrue(ProjectFlowRuntime.claimScheduledOccurrence(flowId, "interval:120000"))
+        assertFalse(ProjectFlowRuntime.claimScheduledOccurrence("", "interval:180000"))
+    }
+
+    @Test
+    fun scheduledOccurrenceKeyTracksIntervalDeadlineAndCronMinute() {
+        val interval = ProjectFlow(
+            "interval-key-" + java.util.UUID.randomUUID(),
+            "Interval",
+            trigger = FlowTriggerType.INTERVAL,
+            triggerValue = "60000"
+        )
+        assertEquals("interval:first", ProjectFlowRuntime.scheduledOccurrenceKey(interval, null, now))
+        assertEquals(
+            "interval:61000",
+            ProjectFlowRuntime.scheduledOccurrenceKey(interval, 1000L, now)
+        )
+        val cron = ProjectFlow(
+            "cron-key-" + java.util.UUID.randomUUID(),
+            "Cron",
+            trigger = FlowTriggerType.CRON,
+            triggerValue = "* * * * *"
+        )
+        assertEquals(
+            "cron:" + (now.toInstant().toEpochMilli() / 60_000L),
+            ProjectFlowRuntime.scheduledOccurrenceKey(cron, null, now)
+        )
+    }
+
+    @Test
+    fun scheduledOccurrenceGateAllowsOnlyOneConcurrentEngineToClaimOccurrence() {
+        val flowId = "concurrent-scheduled-" + java.util.UUID.randomUUID()
+        val workers = 12
+        val ready = CountDownLatch(workers)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(workers)
+        try {
+            val attempts = (0 until workers).map {
+                executor.submit<Boolean> {
+                    ready.countDown()
+                    start.await()
+                    ProjectFlowRuntime.claimScheduledOccurrence(flowId, "cron:minute-123")
+                }
+            }
+            ready.await()
+            start.countDown()
+            assertEquals(1, attempts.count { it.get() })
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
     fun manualRequestGateClaimsEachRequestOnlyOnceAcrossEngines() {
         val requestId = "manual-request-${java.util.UUID.randomUUID()}"
         assertTrue(ProjectFlowRuntime.claimManualRequest(requestId))
