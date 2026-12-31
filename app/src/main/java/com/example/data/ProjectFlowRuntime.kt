@@ -178,7 +178,7 @@ object ProjectFlowRuntime {
                 else -> {
                     val number = base.toIntOrNull() ?: return false
                     if (number !in range) return false
-                    number..number
+                    if (pieces.size == 2) number..range.last else number..number
                 }
             }
             bounds to step
